@@ -194,7 +194,7 @@ export class IPFSService {
         await this.libp2p.dial(peerId);
         console.log("✅ Successfully connected to custom node:", multiaddr);
         return; // Stop after first successful connection
-      } catch (error) {
+      } catch (error: any) {
         console.log("❌ Failed to connect to custom node:", multiaddr);
         console.log("❌ Error details:", error);
         console.log("❌ Error message:", error.message);

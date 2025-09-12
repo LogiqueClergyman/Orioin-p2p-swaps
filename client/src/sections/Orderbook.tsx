@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import TransactionRow from "../components/TransactionRow";
+import { IPNSService } from "../lib/ipns-service";
+import type { SwapOrder } from "../types/asset";
 
 const dummy_txs = [
   {
@@ -77,6 +79,15 @@ const dummy_txs = [
 ];
 
 export default function Orderbook() {
+  const ipns = new IPNSService();
+  const [orders, setOrders] = useState<SwapOrder[]>([]);
+  useEffect(() => {
+    const getOrders = async () => {
+      const res: SwapOrder[] = await ipns.fetchOrders();
+      setOrders(res);
+    };
+    getOrders();
+  }, []);
   const [showOpenOrders, setShowOpenOrders] = useState(true);
   return (
     <div className="w-2/3">
@@ -125,7 +136,7 @@ export default function Orderbook() {
             </tr>
           </thead>
           <tbody className="bg-[#0a0a0a] overflow-y-auto">
-            {dummy_txs.map((tx, index) => (
+            {orders.map((tx, index) => (
               <TransactionRow key={index} {...tx} />
             ))}
           </tbody>

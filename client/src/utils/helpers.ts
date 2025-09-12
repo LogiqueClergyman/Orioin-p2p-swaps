@@ -38,3 +38,7 @@ export function formatTimeAgo(timestamp: string): string {
     return `${days} day${days !== 1 ? "s" : ""} ago`;
   }
 }
+
+export function normalizeAmount(amount: string, decimals: string) {
+  return BigInt(amount) / BigInt(10 ** parseInt(decimals));
+}

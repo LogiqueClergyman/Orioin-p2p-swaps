@@ -1,22 +1,22 @@
-import type { Transaction } from "../types/asset";
-import { formatTimeAgo, parseAddress } from "../utils/helpers";
+import type { SwapOrder } from "../types/asset";
+import { formatTimeAgo, normalizeAmount, parseAddress } from "../utils/helpers";
 
-export default function TransactionRow(tx: Transaction) {
+export default function TransactionRow(tx: SwapOrder) {
   const getStatusBadge = (status: string) => {
     switch (status) {
-      case "Pending":
+      case "active":
         return (
           <span className="px-2 py-1 rounded-full text-xs font-medium bg-yellow-400 text-black">
             {status}
           </span>
         );
-      case "Completed":
+      case "completed":
         return (
           <span className="px-2 py-1 rounded-full text-xs font-medium bg-[#8EE3FB] text-black">
             {status}
           </span>
         );
-      case "Not inited":
+      case "not inited":
         return (
           <span className="px-2 py-1 rounded-full text-xs font-medium bg-gray-500 text-black">
             {status}
@@ -25,7 +25,7 @@ export default function TransactionRow(tx: Transaction) {
       default:
         return (
           <span className="px-2 py-1 rounded-full text-xs font-medium bg-gray-500 text-black">
-            {status}
+            Expired
           </span>
         );
     }
@@ -34,18 +34,27 @@ export default function TransactionRow(tx: Transaction) {
   return (
     <tr className="border-b border-[#333] hover:bg-[#1a1a1a] transition-colors">
       <td className="px-4 py-3 text-[#EFEFEF] text-sm font-medium">
-        {formatTimeAgo(tx.createdAt)}
+        {formatTimeAgo(tx.created_at)}
       </td>
       <td className="px-4 py-3 text-[#EFEFEF] text-sm">
-        {parseAddress(tx.fromAddress)} → {parseAddress(tx.toAddress)}
+        {parseAddress(tx.source_swap.initiator)} →{" "}
+        {parseAddress(tx.source_swap.redeemer)}
       </td>
       <td className="px-4 py-3 text-[#EFEFEF] text-sm">
-        {parseAddress(tx.fromToken)} → {parseAddress(tx.toToken)}
+        {tx.source_swap.asset_id} → {tx.destination_swap.asset_id}
       </td>
       <td className="px-4 py-3 text-[#EFEFEF] text-sm font-medium">
-        {tx.fees}
+        {(
+          normalizeAmount(
+            tx.destination_swap.amount,
+            tx.destination_swap?.decimals ?? 8
+          ) -
+          normalizeAmount(tx.source_swap.amount, tx.source_swap?.decimals ?? 8)
+        ).toString()}
       </td>
-      <td className="px-4 py-3">{getStatusBadge(tx.status)}</td>
+      <td className="px-4 py-3">
+        {getStatusBadge(tx?.status.toLowerCase() ?? "Expired")}
+      </td>
     </tr>
   );
 }

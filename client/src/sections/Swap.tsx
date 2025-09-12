@@ -58,7 +58,6 @@ export default function Swap() {
             }));
             assets.push(...updatedAssets);
           }
-          console.log("Fetched assets:", assets);
           setAssets(assets);
         }
       } catch (error) {
