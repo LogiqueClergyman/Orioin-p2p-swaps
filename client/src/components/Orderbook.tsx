@@ -1,5 +1,5 @@
 export default function Orderbook(){
     return (
-        <p>orderbook</p>
+        <p className="w-2/3">orderbook</p>
     )
 }
