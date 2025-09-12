@@ -105,11 +105,14 @@ export class OrderbookService {
       // Listen for IPNS updates
       window.addEventListener(
         "ipns-orders-update",
-        this.handleIPNSOrdersUpdate.bind(this)
+        this.handleIPNSOrdersUpdate
       );
 
-      // Initial IPNS fetch
-      ipnsService.fetchOrders().catch(console.error);
+      // Initial IPNS fetch after network connection delay
+      setTimeout(() => {
+        console.log("🔄 Starting initial IPNS fetch after network delay...");
+        ipnsService.fetchOrders().catch(console.error);
+      }, 5000);
 
       console.log(
         "Orderbook service initialized with event-triggered IPNS fetching"
@@ -121,7 +124,7 @@ export class OrderbookService {
   }
 
   // Handle IPNS orders update
-  private handleIPNSOrdersUpdate(event: CustomEvent): void {
+  private handleIPNSOrdersUpdate = (event: Event): void => {
     const { orders } = event.detail;
     console.log(`📥 Received ${orders.length} orders from IPNS`);
 
@@ -134,7 +137,7 @@ export class OrderbookService {
     });
 
     console.log(`✅ Updated open orders: ${this.openOrders.size} orders`);
-  }
+  };
 
   // Process individual order from IPNS
   private processIPNSOrder(rawSwapData: any): void {
@@ -689,7 +692,7 @@ export class OrderbookService {
     // Remove event listener
     window.removeEventListener(
       "ipns-orders-update",
-      this.handleIPNSOrdersUpdate.bind(this)
+      this.handleIPNSOrdersUpdate
     );
 
     // Unsubscribe from all topics

@@ -1,4 +1,6 @@
 import { ipfsService } from "./ipfs";
+import { CID } from "multiformats/cid";
+import { Key } from "interface-datastore";
 
 export interface IPNSOrder {
   cid: string;
@@ -18,7 +20,7 @@ export class IPNSService {
 
   // IPNS key for the orderbook (this would be provided by your validator node)
   private readonly IPNS_KEY =
-    "k51qzi5uqu5didfrf1nya1aoa5ch3x94zbrv4q6txllh2f35m7ki1ikumi4mur";
+    "k51qzi5uqu5dgmouvd2n2jtpspaqtdyrfn3qcxx0ammwkcypzpj4i35g455oee";
 
   constructor() {}
 
@@ -29,7 +31,6 @@ export class IPNSService {
       return;
     }
 
-    console.log(`🔄 Starting IPNS polling every ${intervalMs}ms`);
     this.isPolling = true;
 
     // Initial fetch
@@ -51,52 +52,169 @@ export class IPNSService {
     console.log("🛑 Stopped IPNS polling");
   }
 
-  // Fetch orders from IPNS using delegated routing
+  // Fetch orders from IPNS
   async fetchOrders(): Promise<void> {
     console.log("🚀 ===== IPNS FETCH STARTED =====");
     try {
+      const helia = ipfsService.getHelia();
+      if (!helia) {
+        console.log("❌ HELIA NOT AVAILABLE - Cannot fetch IPNS");
+        return;
+      }
+
       console.log(`🔍 FETCHING IPNS RECORD: ${this.IPNS_KEY}`);
 
-      // Use verified-fetch with delegated routing to your local Kubo node
-      const { verifiedFetch } = await import(
-        "https://esm.sh/@helia/verified-fetch?bundle-deps"
-      );
+      // Resolve IPNS to get the latest CID
+      const ipns = await import("@helia/ipns");
+      // Import DNS resolver
+      const { dns } = await import("@multiformats/dns");
 
-      // Create a custom verified-fetch instance with delegated routing to your Kubo node
-      const customVerifiedFetch = await verifiedFetch.create({
-        routers: [
-          // Use your local Kubo node's delegated routing endpoint
-          "http://10.67.22.68:8080", // Your Kubo node's delegated routing endpoint
-        ],
+      const components = {
+        datastore: helia.datastore,
+        routing: helia.libp2p as any,
+        dns: dns(),
+        logger: helia.libp2p.logger,
+      };
+      const ipnsInstance = ipns.ipns(components);
+
+      console.log("⏳ Resolving IPNS...");
+      console.log(`🔑 Attempting to resolve IPNS key: ${this.IPNS_KEY}`);
+
+      const peers = helia.libp2p.getPeers();
+      console.log(`📋 Peer list:`, peers);
+      peers.forEach((peer, index) => {
+        console.log(`   Peer ${index + 1}: ${peer.toString()}`);
       });
 
-      const ipnsUrl = `ipns://${this.IPNS_KEY}`;
-      console.log(`🌐 Fetching from IPNS URL: ${ipnsUrl}`);
-      console.log(`🔗 Using delegated routing to: http://10.67.22.68:8080`);
+      // Check if we're connected to the IPNS record owner
+      //   const targetPeerId = this.IPNS_KEY;
+      //   const isConnectedToTarget = peers.some(
+      //     (peer) => peer.toString() === targetPeerId
+      //   );
+      //   console.log(
+      //     `🎯 Connected to IPNS record owner (${targetPeerId}):`,
+      //     isConnectedToTarget
+      //   );
 
-      const response = await customVerifiedFetch(ipnsUrl);
-      console.log(`✅ IPNS FETCH SUCCESSFUL - Status: ${response.status}`);
+      let resolved;
+      const { peerIdFromString } = await import("@libp2p/peer-id");
+      const peerId = peerIdFromString(this.IPNS_KEY);
+      const publicKey = peerId.publicKey;
 
-      if (response.ok) {
-        const content = await response.text();
-        console.log(`📄 CONTENT RECEIVED (${content.length} bytes):`, content);
+      console.log(`🔍 Peer ID parsed:`, peerId.toString());
+      console.log(`🔑 Public key type:`, publicKey.type);
+      console.log(
+        `🔑 Public key multihash:`,
+        publicKey.toMultihash().toString()
+      );
 
-        const ipnsRecord: IPNSRecord = JSON.parse(content);
-        console.log(`📊 IPNS RECORD PARSED:`, ipnsRecord);
+      try {
+        // Try Helia IPNS resolve first
+        console.log(
+          `🔍 Attempting Helia IPNS resolve with public key: ${this.IPNS_KEY}`
+        );
+        resolved = await ipnsInstance.resolve(publicKey as any);
+        console.log(`✅ IPNS RESOLVED TO CID: ${resolved}`);
+      } catch (resolveError) {
+        console.error(`❌ Helia IPNS RESOLUTION FAILED:`, resolveError);
 
-        // Check if we have new data
-        if (ipnsRecord.last_updated > this.lastUpdateTime) {
-          console.log(
-            `🆕 NEW DATA FOUND - Processing ${ipnsRecord.open_orders.length} orders`
+        // Try to force the IPNS record to propagate by requesting it from connected peers
+        try {
+          console.log("🔄 Attempting to find IPNS record in network...");
+          // This might trigger the record to be fetched from your IPFS node
+          await new Promise((resolve) => setTimeout(resolve, 2000)); // Wait 2 seconds
+          console.log("🔄 Retrying IPNS resolve after propagation attempt...");
+          resolved = await ipnsInstance.resolve(publicKey as any);
+          console.log(`✅ IPNS RESOLVED TO CID (after retry): ${resolved}`);
+        } catch (retryError) {
+          console.error(
+            `❌ IPNS RESOLUTION STILL FAILED after retry:`,
+            retryError
           );
-          this.lastUpdateTime = ipnsRecord.last_updated;
-          this.processOrders(ipnsRecord);
-        } else {
-          console.log("📋 NO NEW UPDATES - Same timestamp as last fetch");
+          console.log("🔄 Trying HTTP API fallback...");
+
+          // Fallback to HTTP API since curl works
+          try {
+            const response = await fetch(
+              `http://10.67.22.68:5001/api/v0/resolve?arg=/ipns/${this.IPNS_KEY}&encoding=json&stream-channels=true`,
+              {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  Accept: "application/json",
+                },
+                mode: "cors",
+              }
+            );
+            // console.log("Response:", response);
+            if (response.ok) {
+              const result = await response.json();
+              console.log("Response result:", result);
+              const cidPath = result.Path;
+              const cid = cidPath.replace("/ipfs/", "");
+              console.log(`✅ HTTP API RESOLVED TO CID: ${cid}`);
+
+              // Create a mock resolved object
+              resolved = { toString: () => cid };
+            } else {
+              throw new Error(`HTTP API failed: ${response.status}`);
+            }
+          } catch (httpError) {
+            console.error(`❌ HTTP API RESOLUTION FAILED:`, httpError);
+            console.log("💡 HTTP API Issues:");
+            console.log(
+              "   - 403 Forbidden suggests CORS or authentication issues"
+            );
+            console.log(
+              "   - Configure your IPFS node to allow browser requests"
+            );
+            console.log("   - Or use a proxy to bypass CORS restrictions");
+            console.log(
+              "🔄 Emitting empty orders update (no IPNS data available)"
+            );
+            this.emitOrdersUpdate([]);
+            return;
+          }
         }
-      } else {
-        console.log(`❌ IPNS FETCH FAILED - Status: ${response.status}`);
-        this.emitOrdersUpdate([]);
+
+        // Fetch the content from IPFS
+        console.log("⏳ Fetching content from IPFS...");
+        const content = await this.fetchIPFSContent(
+          "Qmd6hp592wk2mNpCQ9uSgdxJNemJJiSBowkdbfYQ6WzjV2" as string
+        );
+
+        if (content) {
+          console.log(
+            `📄 CONTENT RECEIVED (${content.length} bytes):`,
+            content
+          );
+
+          // Try to parse as JSON first
+          try {
+            const ipnsRecord: IPNSRecord = JSON.parse(content);
+            console.log(`📊 IPNS RECORD PARSED:`, ipnsRecord);
+
+            // Check if we have new data
+            if (ipnsRecord.last_updated > this.lastUpdateTime) {
+              console.log(
+                `🆕 NEW DATA FOUND - Processing ${ipnsRecord.open_orders.length} orders`
+              );
+              this.lastUpdateTime = ipnsRecord.last_updated;
+              this.processOrders(ipnsRecord);
+            } else {
+              console.log("📋 NO NEW UPDATES - Same timestamp as last fetch");
+            }
+          } catch (parseError) {
+            console.log("📁 Content is not JSON, treating as MFS data");
+            console.log("🔍 MFS Content:", content);
+
+            // Handle MFS data - it might be a directory listing or file content
+            // For now, let's try to extract order information from the MFS data
+            this.processMFSData(content);
+          }
+        } else {
+          console.log("❌ NO CONTENT RECEIVED FROM IPFS");
+        }
       }
     } catch (error) {
       console.error("❌ IPNS FETCH FAILED:", error);
@@ -116,23 +234,35 @@ export class IPNSService {
 
       console.log(`📥 FETCHING IPFS CONTENT: ${cid}`);
 
-      // Import CID and convert string to CID object
-      const { CID } = await import("multiformats/cid");
-      const cidObj = CID.parse(cid);
+      // Use HTTP API to fetch content since CID parsing is problematic
+      console.log("⏳ Fetching content via HTTP API...");
 
-      // Fetch the content
-      console.log("⏳ Reading chunks from IPFS...");
-      const chunks = [];
-      for await (const chunk of helia.cat(cidObj)) {
-        chunks.push(chunk);
-        console.log(`📦 Chunk received: ${chunk.length} bytes`);
+      const response = await helia.datastore.get(new Key(cid));
+
+    //   const response = await fetch(
+    //     `http://10.67.22.68:5001/api/v0/cat?arg=${cid}&encoding=json`,
+    //     {
+    //       method: "POST",
+    //       headers: {
+    //         "Content-Type": "application/json",
+    //         Accept: "application/json",
+    //       },
+    //       mode: "cors",
+    //     }
+    //   );
+
+      if (response) {
+        const content = response.toString();
+        console.log(
+          `✅ IPFS CONTENT FETCHED VIA HTTP: ${content.length} bytes`
+        );
+        console.log(`📄 RAW CONTENT:`, content);
+        return content;
+      } else {
+        throw new Error(
+          `HTTP API failed: ${response.status} ${response.statusText}`
+        );
       }
-
-      const content = new TextDecoder().decode(new Uint8Array(chunks.flat()));
-      console.log(`✅ IPFS CONTENT FETCHED: ${content.length} bytes`);
-      console.log(`📄 RAW CONTENT:`, content);
-
-      return content;
     } catch (error) {
       console.error(`❌ IPFS FETCH FAILED for ${cid}:`, error);
       return null;
@@ -151,6 +281,25 @@ export class IPNSService {
       console.error(`❌ Failed to fetch order ${cid}:`, error);
       return null;
     }
+  }
+
+  // Process MFS data
+  private processMFSData(content: string): void {
+    console.log("🔄 ===== PROCESSING MFS DATA =====");
+    console.log("📁 MFS Content Type:", typeof content);
+    console.log("📁 MFS Content Length:", content.length);
+
+    // MFS data might be a directory listing or contain file references
+    // For now, let's emit empty orders and log the content for debugging
+    console.log("🔍 MFS Data Structure:", content);
+
+    // TODO: Parse MFS data structure to extract order CIDs
+    // This might require understanding the specific MFS format used
+    // by your validator node
+
+    console.log("⚠️ MFS data processing not yet implemented");
+    console.log("🔄 Emitting empty orders update (MFS data needs parsing)");
+    this.emitOrdersUpdate([]);
   }
 
   // Process orders from IPNS record
