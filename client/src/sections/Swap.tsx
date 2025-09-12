@@ -50,6 +50,14 @@ export default function Swap(){
         setToSwap(prev => ({ ...prev, asset }));
     };
 
+    const handleFromAmountChange = (amount: number) => {
+        setFromSwap(prev => ({ ...prev, amount }));
+    };
+
+    const handleToAmountChange = (amount: number) => {
+        setToSwap(prev => ({ ...prev, amount }));
+    };
+
     const handleOpenFromModal = () => {
         setIsFromModalOpen(true);
     };
@@ -69,12 +77,22 @@ export default function Swap(){
         <div className="w-1/3 flex flex-col items-center justify-start">
             <p className="self-start text-[#EFEFEF] text-crow-regular">SWAP</p>
             <div className="w-full h-[40dvh] flex items-center justify-center flex-col gap-4 border-[0.5px] rounded-xl p-2 bg-[#570AA466]">
-                <div onClick={handleOpenFromModal} className="w-full cursor-pointer">
-                    {fromSwap && <AssetRow {...fromSwap} /> }
-                </div>
-                <div onClick={handleOpenToModal} className="w-full cursor-pointer">
-                    {toSwap && <AssetRow {...toSwap}/>}
-                </div>
+                {fromSwap && (
+                    <AssetRow 
+                        {...fromSwap} 
+                        onAmountChange={handleFromAmountChange}
+                        onAssetClick={handleOpenFromModal}
+                        label="You pay"
+                    />
+                )}
+                {toSwap && (
+                    <AssetRow 
+                        {...toSwap} 
+                        onAmountChange={handleToAmountChange}
+                        onAssetClick={handleOpenToModal}
+                        label="You receive"
+                    />
+                )}
                 <button className="bg-[#7dd3ea] w-3/4 py-2 cut-path">Place order</button>
             </div>
             
