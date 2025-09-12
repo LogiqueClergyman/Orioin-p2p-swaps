@@ -1,114 +1,150 @@
-import { useEffect, useState} from "react";
+import { useEffect, useState } from "react";
 import AssetRow from "../components/AssetRow";
 import AssetModal from "../components/AssetModal";
 import { ASSETS_URL } from "../utils/api";
 import axios from "axios";
-import { defaultAsset, type AssetResponseType, type AssetType, type SwapParams } from "../types/asset";
+import ArrowLogo from "../assets/tx_arrow.svg";
+import {
+  defaultAsset,
+  type AssetResponseType,
+  type AssetType,
+  type SwapParams,
+} from "../types/asset";
+import { useAccount, useConnect } from "wagmi";
 
-export default function Swap(){
-    const [assets, setAssets] = useState<AssetType[]>([defaultAsset]);
-    const [fromSwap, setFromSwap] = useState<SwapParams>({asset: defaultAsset, amount: 0});
-    const [toSwap, setToSwap] = useState<SwapParams>({asset: defaultAsset, amount: 0});
-    const [isFromModalOpen, setIsFromModalOpen] = useState(false);
-    const [isToModalOpen, setIsToModalOpen] = useState(false);
-    useEffect(
-        ()=>{
-            const fetchAndSetAssets = async ()=>{
-                try{
-                    const result = (await axios.get(ASSETS_URL)).data;
-                    if(result){
-                        const assetsResult: AssetResponseType[] = result.result;
-                        const assets = [];
-                        for(const assetResult of assetsResult){
-                            const updatedAssets = assetResult.assets.map((asset) => ({...asset, chainLogo: assetResult.icon}));
-                            assets.push(...updatedAssets);
-                        }
-                        console.log("Fetched assets:", assets);
-                        setAssets(assets);
-                    }
-
-                }catch(error){
-                    console.error("error",error);
-                }
-            };
-            fetchAndSetAssets();
+export default function Swap() {
+  const { isConnected } = useAccount();
+  const { connect, connectors } = useConnect();
+  const [assets, setAssets] = useState<AssetType[]>([defaultAsset]);
+  const [fromSwap, setFromSwap] = useState<SwapParams>({
+    asset: defaultAsset,
+    amount: 0,
+  });
+  const [toSwap, setToSwap] = useState<SwapParams>({
+    asset: defaultAsset,
+    amount: 0,
+  });
+  const [isFromModalOpen, setIsFromModalOpen] = useState(false);
+  const [isToModalOpen, setIsToModalOpen] = useState(false);
+  useEffect(() => {
+    const fetchAndSetAssets = async () => {
+      try {
+        const result = (await axios.get(ASSETS_URL)).data;
+        if (result) {
+          const assetsResult: AssetResponseType[] = result.result;
+          const assets = [];
+          for (const assetResult of assetsResult) {
+            const updatedAssets = assetResult.assets.map((asset) => ({
+              ...asset,
+              chainLogo: assetResult.icon,
+            }));
+            assets.push(...updatedAssets);
+          }
+          console.log("Fetched assets:", assets);
+          setAssets(assets);
         }
-    ,[]);
-
-    // Log assets when they're actually updated
-    useEffect(() => {
-        if (assets) {
-            console.log("Assets state updated:", assets);
-        }
-    }, [assets]);
-
-    const handleFromAssetSelect = (asset: AssetType) => {
-        setFromSwap(prev => ({ ...prev, asset }));
+      } catch (error) {
+        console.error("error", error);
+      }
     };
+    fetchAndSetAssets();
+  }, []);
 
-    const handleToAssetSelect = (asset: AssetType) => {
-        setToSwap(prev => ({ ...prev, asset }));
-    };
+  // Log assets when they're actually updated
+  useEffect(() => {
+    if (assets) {
+      console.log("Assets state updated:", assets);
+    }
+  }, [assets]);
 
-    const handleFromAmountChange = (amount: number) => {
-        setFromSwap(prev => ({ ...prev, amount }));
-    };
+  const handleFromAssetSelect = (asset: AssetType) => {
+    setFromSwap((prev) => ({ ...prev, asset }));
+  };
 
-    const handleToAmountChange = (amount: number) => {
-        setToSwap(prev => ({ ...prev, amount }));
-    };
+  const handleToAssetSelect = (asset: AssetType) => {
+    setToSwap((prev) => ({ ...prev, asset }));
+  };
 
-    const handleOpenFromModal = () => {
-        setIsFromModalOpen(true);
-    };
+  const handleFromAmountChange = (amount: number) => {
+    setFromSwap((prev) => ({ ...prev, amount }));
+  };
 
-    const handleCloseFromModal = () => {
-        setIsFromModalOpen(false);
-    };
+  const handleToAmountChange = (amount: number) => {
+    setToSwap((prev) => ({ ...prev, amount }));
+  };
 
-    const handleOpenToModal = () => {
-        setIsToModalOpen(true);
-    };
+  const handleOpenFromModal = () => {
+    setIsFromModalOpen(true);
+  };
 
-    const handleCloseToModal = () => {
-        setIsToModalOpen(false);
-    };
-    return (
-        <div className="w-1/3 flex flex-col items-center justify-start">
-            <p className="self-start text-[#EFEFEF] text-crow-regular">SWAP</p>
-            <div className="w-full h-[40dvh] flex items-center justify-center flex-col gap-4 border-[0.5px] cut-path p-2 bg-[#570AA466]">
-                {fromSwap && (
-                    <AssetRow 
-                        {...fromSwap} 
-                        onAmountChange={handleFromAmountChange}
-                        onAssetClick={handleOpenFromModal}
-                        label="You pay"
-                    />
-                )}
-                {toSwap && (
-                    <AssetRow 
-                        {...toSwap} 
-                        onAmountChange={handleToAmountChange}
-                        onAssetClick={handleOpenToModal}
-                        label="You receive"
-                    />
-                )}
-                <button className="bg-[#7dd3ea] w-3/4 py-2 cut-path">Place order</button>
-            </div>
-            
-            <AssetModal
-                isOpen={isFromModalOpen}
-                onClose={handleCloseFromModal}
-                assets={assets.filter(asset => asset.id !== toSwap.asset.id)}
-                onSelectAsset={handleFromAssetSelect}
-            />
-            
-            <AssetModal
-                isOpen={isToModalOpen}
-                onClose={handleCloseToModal}
-                assets={assets.filter(asset => asset.id !== fromSwap.asset.id)}
-                onSelectAsset={handleToAssetSelect}
-            />
-        </div>
-    )
+  const handleCloseFromModal = () => {
+    setIsFromModalOpen(false);
+  };
+
+  const handleOpenToModal = () => {
+    setIsToModalOpen(true);
+  };
+
+  const handleCloseToModal = () => {
+    setIsToModalOpen(false);
+  };
+
+  const handleButtonClick = () => {
+    if (!isConnected && connectors.length > 0) {
+      // Try to connect with the first available connector (usually MetaMask)
+      connect({ connector: connectors[0] });
+    }
+  };
+  return (
+    <div className="w-1/3 flex flex-col items-center justify-start swap-container">
+      <p className="self-start text-[#EFEFEF] text-crow-regular">SWAP</p>
+      <div className="w-full h-fit flex items-center justify-center flex-col gap-4 border-[0.5px] cut-path p-4 bg-[#570AA466]">
+        {fromSwap && (
+          <AssetRow
+            {...fromSwap}
+            onAmountChange={handleFromAmountChange}
+            onAssetClick={handleOpenFromModal}
+            label="You pay"
+          />
+        )}
+        <img alt="arrow" src={ArrowLogo} />
+        {toSwap && (
+          <AssetRow
+            {...toSwap}
+            onAmountChange={handleToAmountChange}
+            onAssetClick={handleOpenToModal}
+            label="You receive"
+          />
+        )}
+        <button
+          className={`w-3/4 py-2 cut-path transition-all duration-200 ${
+            isConnected
+              ? "bg-[#7dd3ea] hover:bg-[#6bc5d8] cursor-pointer hover:transform hover:scale-105"
+              : "bg-gray-600 cursor-not-allowed opacity-60 hover:opacity-60"
+          }`}
+          disabled={!isConnected}
+          onClick={handleButtonClick}
+          title={
+            !isConnected ? "Please connect your wallet to place an order" : ""
+          }
+        >
+          {isConnected ? "Place order" : "Connect Wallet"}
+        </button>
+      </div>
+
+      <AssetModal
+        isOpen={isFromModalOpen}
+        onClose={handleCloseFromModal}
+        assets={assets.filter((asset) => asset.id !== toSwap.asset.id)}
+        onSelectAsset={handleFromAssetSelect}
+      />
+
+      <AssetModal
+        isOpen={isToModalOpen}
+        onClose={handleCloseToModal}
+        assets={assets.filter((asset) => asset.id !== fromSwap.asset.id)}
+        onSelectAsset={handleToAssetSelect}
+      />
+    </div>
+  );
 }
