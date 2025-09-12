@@ -42,10 +42,35 @@ export class IPNSService {
   async fetchOrders(): Promise<any[]> {
     console.log("🚀 ===== SIMPLE IPNS FETCH STARTED =====");
     try {
+      // First, fetch the root CID from the API
+      console.log("📋 Fetching root CID from API...");
+      const rootCidResponse = await fetch(
+        "http://10.67.22.68:7777/api/root-cid",
+        {
+          method: "GET",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          mode: "cors",
+        }
+      );
+
+      if (!rootCidResponse.ok) {
+        console.log("❌ Failed to fetch root CID:", rootCidResponse.status);
+        return [];
+      }
+
+      const rootCidData = await rootCidResponse.json();
+      console.log("📊 Root CID data:", rootCidData);
+      
+      const rootCid = rootCidData.root_cid;
+      console.log("🔍 Using root CID:", rootCid);
+
       // Fetch directory listing to get the last hash
       console.log("📋 Fetching directory listing...");
       const listResponse = await fetch(
-        `http://10.67.22.68:5001/api/v0/ls?arg=Qmd6hp592wk2mNpCQ9uSgdxJNemJJiSBowkdbfYQ6WzjV2&encoding=json`,
+        `http://10.67.22.68:5001/api/v0/ls?arg=${rootCid}&encoding=json`,
         {
           method: "POST",
           headers: {
