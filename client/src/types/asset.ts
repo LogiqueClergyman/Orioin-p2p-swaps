@@ -2,7 +2,7 @@ export type Schema = {
   address: string;
   schema: string;
 };
-export type Asset = {
+export type AssetType = {
   chain: string;
   decimals: number;
   htlc: null | Schema;
