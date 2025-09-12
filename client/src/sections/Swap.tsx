@@ -1,5 +1,6 @@
 import { useEffect, useState} from "react";
 import AssetRow from "../components/AssetRow";
+import AssetModal from "../components/AssetModal";
 import { ASSETS_URL } from "../utils/api";
 import axios from "axios";
 import { ExchangeIcon } from "@gardenfi/garden-book";
@@ -7,6 +8,9 @@ import { defaultAsset, type AssetResponseType, type AssetType } from "../types/a
 
 export default function Swap(){
     const [assets, setAssets] = useState<AssetType[]>([defaultAsset]);
+    const [fromAsset, setFromAsset] = useState<AssetType>(defaultAsset);
+    const [toAsset, setToAsset] = useState<AssetType>(defaultAsset);
+    const [isModalOpen, setIsModalOpen] = useState(false);
     useEffect(
         ()=>{
             const fetchAndSetAssets = async ()=>{
@@ -37,15 +41,36 @@ export default function Swap(){
             console.log("Assets state updated:", assets);
         }
     }, [assets]);
+
+    const handleAssetSelect = (asset: AssetType) => {
+        setFromAsset(asset);
+    };
+
+    const handleOpenModal = () => {
+        setIsModalOpen(true);
+    };
+
+    const handleCloseModal = () => {
+        setIsModalOpen(false);
+    };
     return (
         <div className="w-1/3 flex flex-col items-center justify-start">
             <p className="self-start">Swap</p>
             <div className="rounded-xl w-4/5 h-[40dvh] flex items-center justify-center flex-col gap-2">
-                {assets ? <AssetRow {...assets[0]} /> : <AssetRow {...defaultAsset}/>}
+                <div onClick={handleOpenModal} className="cursor-pointer w-full">
+                    {assets ? <AssetRow {...fromAsset} /> : <AssetRow {...defaultAsset}/>}
+                </div>
                 <ExchangeIcon className="pointer-events-none bg-white rounded-full w-12 aspect-square" />
                 {assets ? <AssetRow {...assets[1]} /> : <AssetRow {...defaultAsset}/>}
                 <button className="border-2 rounded-2xl p-2">Place order</button>
             </div>
+            
+            <AssetModal
+                isOpen={isModalOpen}
+                onClose={handleCloseModal}
+                assets={assets}
+                onSelectAsset={handleAssetSelect}
+            />
 
         </div>
     )
