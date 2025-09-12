@@ -9,7 +9,7 @@ export default function AssetRow(asset: AssetType){
                 <p className="text-sm text-black">{asset.price}$</p>
             </div>
             <div className="flex items-center justify-between p-2 w-full">
-                <i>{parseAssetName(asset.id)}</i>
+                <i>{parseAssetName(asset?.id??":")}</i>
                 <div className="w-12 flex items-center justify-center flex-wrap">
                     <img className="w-1/2 aspect-square" alt="asset" src={asset.icon}/>
                     <img className="w-1/2 aspect-square" alt="chain" src={asset.chainLogo || ""}/>
