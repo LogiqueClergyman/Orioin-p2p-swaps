@@ -32,8 +32,18 @@ export class IPFSService {
             allowPublishToZeroTopicPeers: true,
             fallbackToFloodsub: true,
             floodPublish: true,
-            msgIdFn: () => {
-              return new Uint8Array(32);
+            // Disable duplicate detection by always returning unique IDs
+            msgIdFn: (msg) => {
+              // Always generate a completely unique ID
+              const randomBytes = new Uint8Array(32);
+              crypto.getRandomValues(randomBytes);
+              console.log(
+                `🔑 Generated random message ID:`,
+                Array.from(randomBytes)
+                  .map((b) => b.toString(16).padStart(2, "0"))
+                  .join("")
+              );
+              return randomBytes;
             },
           }),
         },

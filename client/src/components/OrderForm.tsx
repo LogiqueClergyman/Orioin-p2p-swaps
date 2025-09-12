@@ -51,7 +51,7 @@ export function OrderForm({
 
   return (
     <div className="bg-white p-6 rounded-lg shadow-md">
-      <h2 className="text-xl font-bold mb-4">Create Order</h2>
+      <h2 className="text-xl font-bold mb-4 text-gray-900">Create Order</h2>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -73,7 +73,7 @@ export function OrderForm({
             Side
           </label>
           <div className="flex space-x-4">
-            <label className="flex items-center">
+            <label className="flex items-center text-gray-900">
               <input
                 type="radio"
                 value="buy"
@@ -83,7 +83,7 @@ export function OrderForm({
               />
               Buy
             </label>
-            <label className="flex items-center">
+            <label className="flex items-center text-gray-900">
               <input
                 type="radio"
                 value="sell"

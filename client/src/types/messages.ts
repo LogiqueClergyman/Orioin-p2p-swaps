@@ -124,18 +124,56 @@ export interface Order {
   expiresAt: number;
   maker: string;
   matchedWith?: string;
+  // Swap data for atomic swaps
+  create_id: string;
+  source_swap?: SwapData;
+  destination_swap?: SwapData;
+}
+
+// Swap data structure matching the real atomic swap format
+export interface SwapData {
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+  peer_id: string;
+  swap_id: string;
+  asset_id: string;
+  chain: string;
+  asset: string;
+  htlc_address: string;
+  token_address: string;
+  initiator: string;
+  redeemer: string;
+  delegate: string;
+  timelock: number;
+  filled_amount: string;
+  amount: string;
+  secret_hash: string;
+  secret: string;
+  initiate_tx_hash: string;
+  redeem_tx_hash: string;
+  refund_tx_hash: string;
+  initiate_block_number: string;
+  redeem_block_number: string;
+  refund_block_number: string;
+  required_confirmations: number;
+  current_confirmations: number;
+  initiate_timestamp: string | null;
+  redeem_timestamp: string | null;
+  refund_timestamp: string | null;
 }
 
 // Swap interface for local state
 export interface Swap {
   id: string;
   orderId: string;
+  maker: string;
+  taker: string;
   amount: number;
-  asset: string;
+  price: number;
   status: SwapStatus;
-  hashLock: string;
-  timeLock: number;
-  secret?: string;
-  counterparty: string;
   createdAt: number;
+  create_id: string;
+  source_swap: SwapData;
+  destination_swap: SwapData;
 }

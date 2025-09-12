@@ -36,7 +36,7 @@ export function ConnectionStatus({
               isConnected ? "bg-green-500" : "bg-red-500"
             }`}
           ></div>
-          <span className="font-medium">IPFS Network</span>
+          <span className="font-medium text-gray-900">IPFS Network</span>
           <span
             className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${getStatusColor()}`}
           >

@@ -2,6 +2,7 @@ import { PubSubService } from "./pubsub";
 import {
   type Order,
   type Swap,
+  type SwapData,
   type CreateOrderMessage,
   type MatchRequestMessage,
   type OrderMatchedMessage,
@@ -9,6 +10,24 @@ import {
   type DestinationRedeemMessage,
   TOPICS,
 } from "../types/messages";
+
+// Generate a 32-byte hex string (64 characters) for order IDs
+function generateOrderId(): string {
+  if (typeof crypto !== "undefined" && crypto.getRandomValues) {
+    // Use crypto.getRandomValues for better randomness
+    const array = new Uint8Array(32);
+    crypto.getRandomValues(array);
+    return Array.from(array, (byte) => byte.toString(16).padStart(2, "0")).join(
+      ""
+    );
+  }
+  // Fallback for older browsers
+  let result = "";
+  for (let i = 0; i < 64; i++) {
+    result += Math.floor(Math.random() * 16).toString(16);
+  }
+  return result;
+}
 
 export class OrderbookService {
   private pubsub: PubSubService;
@@ -22,6 +41,54 @@ export class OrderbookService {
     this.pubsub = pubsub;
     this.peerId = pubsub.getPeerId();
     this.setupMessageHandlers();
+  }
+
+  // Helper function to create initial swap data structure
+  private createInitialSwapData(
+    swapId: string,
+    chain: string,
+    asset: string,
+    amount: string,
+    secretHash: string,
+    timelock: number,
+    initiator: string,
+    isSource: boolean = true
+  ): SwapData {
+    const now = new Date().toISOString();
+
+    return {
+      created_at: now,
+      updated_at: now,
+      deleted_at: null,
+      peer_id: this.peerId,
+      swap_id: swapId,
+      asset_id: "",
+      chain: "ethereum",
+      asset: "wbtc",
+      htlc_address: isSource
+        ? "0xE413743B51f3cC8b3ac24addf50D18fa138cB0Bb"
+        : "primary",
+      token_address: "primary",
+      initiator: initiator,
+      redeemer: "",
+      delegate: "",
+      timelock: timelock,
+      filled_amount: "",
+      amount: amount,
+      secret_hash: secretHash,
+      secret: "",
+      initiate_tx_hash: "",
+      redeem_tx_hash: "",
+      refund_tx_hash: "",
+      initiate_block_number: "0",
+      redeem_block_number: "0",
+      refund_block_number: "0",
+      required_confirmations: 1,
+      current_confirmations: 1,
+      initiate_timestamp: null,
+      redeem_timestamp: null,
+      refund_timestamp: null,
+    };
   }
 
   // Initialize the service and subscribe to topics
@@ -43,13 +110,10 @@ export class OrderbookService {
 
   // Set up message handlers
   private setupMessageHandlers(): void {
-    // Handle new orders from other peers
-    this.pubsub.onMessage<CreateOrderMessage>(
-      "garden_create_order",
-      (message) => {
-        this.handleNewOrder(message);
-      }
-    );
+    // Handle raw swap data from other peers
+    this.pubsub.onMessage<any>("raw_swap_data", (rawSwapData) => {
+      this.handleRawSwapData(rawSwapData);
+    });
 
     // Handle match requests
     this.pubsub.onMessage<MatchRequestMessage>("match_request", (message) => {
@@ -87,9 +151,44 @@ export class OrderbookService {
     side: "buy" | "sell",
     amount: number,
     price: number,
-    expiresIn: number = 3600000 // 1 hour default
+    expiresIn: number = 3600000, // 1 hour default
+    // Additional parameters for atomic swap
+    sourceChain: string = "bnbchain",
+    sourceAsset: string = "0xE413743B51f3cC8b3ac24addf50D18fa138cB0Bb",
+    destinationChain: string = "bitcoin",
+    destinationAsset: string = "primary",
+    timelock: number = 115200,
+    secretHash?: string
   ): Promise<string> {
-    const orderId = crypto.randomUUID();
+    const orderId = generateOrderId();
+    const createId = generateOrderId();
+
+    // Generate secret hash if not provided
+    const finalSecretHash = secretHash || generateOrderId().replace(/-/g, "");
+
+    // Create swap data structures
+    const sourceSwap = this.createInitialSwapData(
+      generateOrderId().replace(/-/g, ""),
+      sourceChain,
+      sourceAsset,
+      amount.toString(),
+      finalSecretHash,
+      timelock,
+      "0x58AE34F9ede7825b2365099cFDFd905EAC492b24", // Example initiator
+      true
+    );
+
+    const destinationSwap = this.createInitialSwapData(
+      generateOrderId().replace(/-/g, ""),
+      destinationChain,
+      destinationAsset,
+      (amount * price).toString(),
+      finalSecretHash,
+      timelock,
+      "aa86614fda03b039bf077e7be6531159c3b157166259168908097b9983156919", // Example initiator
+      false
+    );
+
     const order: Order = {
       id: orderId,
       pair,
@@ -100,6 +199,9 @@ export class OrderbookService {
       createdAt: Date.now(),
       expiresAt: Date.now() + expiresIn,
       maker: this.peerId,
+      create_id: createId,
+      source_swap: sourceSwap,
+      destination_swap: destinationSwap,
     };
 
     // Store order locally
@@ -110,38 +212,86 @@ export class OrderbookService {
     console.log(
       `📊 Connected peers before publish: ${this.pubsub.getConnectedPeersCount()}`
     );
+    console.log(`🔗 Order includes swap data:`, {
+      source_chain: sourceChain,
+      destination_chain: destinationChain,
+      secret_hash: finalSecretHash,
+      timelock: timelock,
+    });
 
-    await this.pubsub.publishCreateOrder(order, this.peerId);
+    // Create the exact data structure you specified
+    const rawSwapData = {
+      source_swap: sourceSwap,
+      destination_swap: destinationSwap,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      deleted_at: null,
+      create_id: createId,
+      // Add unique identifiers to prevent duplicate detection
+      message_id: generateOrderId(),
+      timestamp: Date.now(),
+      nonce: Math.random().toString(36).substring(2, 15),
+    };
+
+    // Log the exact payload being broadcasted
+    console.log(
+      `📋 EXACT SWAP DATA STRUCTURE BEING BROADCASTED:`,
+      JSON.stringify(rawSwapData, null, 2)
+    );
+
+    // Send the raw swap data directly instead of wrapped in orderbook message
+    await this.pubsub.publishRawSwapData(rawSwapData);
 
     console.log(`✅ Created and published order: ${orderId}`);
     return orderId;
   }
 
-  // Handle new orders from other peers
-  private handleNewOrder(message: CreateOrderMessage): void {
-    const { order } = message;
-
-    console.log(`📥 Received order message: ${order.id} from ${order.maker}`);
+  // Handle raw swap data from other peers
+  private handleRawSwapData(rawSwapData: any): void {
+    console.log(`📥 Received raw swap data:`, rawSwapData);
     console.log(`🆔 My peer ID: ${this.peerId}`);
 
+    // Extract order information from the raw swap data
+    const sourceSwap = rawSwapData.source_swap;
+    const destinationSwap = rawSwapData.destination_swap;
+
+    if (!sourceSwap || !destinationSwap) {
+      console.log(`⚠️ Invalid swap data - missing source or destination swap`);
+      return;
+    }
+
     // Only store orders from other peers
-    if (order.maker !== this.peerId) {
+    if (sourceSwap.peer_id !== this.peerId) {
+      // Create a synthetic order from the swap data
+      const orderId = generateOrderId(); // Generate a new order ID for display
       const openOrder: Order = {
-        id: order.id,
-        pair: order.pair,
-        side: order.side,
-        amount: order.amount,
-        price: order.price,
+        id: orderId,
+        pair: `${sourceSwap.chain}/${destinationSwap.chain}`, // Create pair from chains
+        side: "buy", // Default to buy, could be determined from swap data
+        amount: parseFloat(sourceSwap.amount),
+        price:
+          parseFloat(destinationSwap.amount) / parseFloat(sourceSwap.amount),
         status: "pending",
-        createdAt: Date.now(),
-        expiresAt: order.expiresAt,
-        maker: order.maker,
+        createdAt: new Date(sourceSwap.created_at).getTime(),
+        expiresAt:
+          new Date(sourceSwap.created_at).getTime() +
+          sourceSwap.timelock * 1000,
+        maker: sourceSwap.peer_id,
+        create_id: rawSwapData.create_id,
+        source_swap: sourceSwap,
+        destination_swap: destinationSwap,
       };
 
-      this.openOrders.set(order.id, openOrder);
-      console.log(`✅ Added order to open orders: ${order.id}`);
+      this.openOrders.set(orderId, openOrder);
+      console.log(`✅ Added order to open orders: ${orderId}`);
+      console.log(`🔗 Order includes atomic swap data:`, {
+        source_chain: sourceSwap.chain,
+        destination_chain: destinationSwap.chain,
+        secret_hash: sourceSwap.secret_hash,
+        timelock: sourceSwap.timelock,
+      });
     } else {
-      console.log(`⏭️ Ignoring my own order: ${order.id}`);
+      console.log(`⏭️ Ignoring my own swap data`);
     }
   }
 
@@ -214,13 +364,13 @@ export class OrderbookService {
 
       // Publish match response
       const matchMessage: OrderMatchedMessage = {
-        id: crypto.randomUUID(),
+        id: generateOrderId(),
         timestamp: Date.now(),
         sender: this.peerId,
         type: "garden_order_matched",
         match: {
           orderId: order.id,
-          matchedOrderId: crypto.randomUUID(), // Generate a new order ID for the match
+          matchedOrderId: generateOrderId(), // Generate a new order ID for the match
           amount: request.amount,
           price: order.price,
           taker: request.requester,
@@ -237,22 +387,25 @@ export class OrderbookService {
   }
 
   // Request a match with an existing order
-  async requestMatch(
-    orderId: string,
-    amount: number,
-    maxPrice?: number,
-    minPrice?: number
-  ): Promise<void> {
+  async requestMatch(orderId: string): Promise<void> {
+    // Find the order to get its details
+    const order = this.openOrders.get(orderId);
+    if (!order) {
+      throw new Error(`Order ${orderId} not found`);
+    }
+
     const request: MatchRequestMessage["request"] = {
       orderId,
       requester: this.peerId,
-      amount,
-      maxPrice,
-      minPrice,
+      amount: order.amount, // Use the full order amount
+      maxPrice: order.side === "sell" ? order.price : undefined,
+      minPrice: order.side === "buy" ? order.price : undefined,
     };
 
     await this.pubsub.publishMatchRequest(request, this.peerId);
-    console.log(`Requested match for order: ${orderId}`);
+    console.log(
+      `Requested match for order: ${orderId} at quoted price: $${order.price}`
+    );
   }
 
   // Handle incoming order match
@@ -282,7 +435,7 @@ export class OrderbookService {
     order: Order,
     match: OrderMatchedMessage["match"]
   ): Promise<void> {
-    const swapId = crypto.randomUUID();
+    const swapId = generateOrderId();
     const secret = this.generateSecret();
     const hashLock = await this.hashSecret(secret);
 
@@ -398,7 +551,7 @@ export class OrderbookService {
 
   // Utility methods
   private generateSecret(): string {
-    return crypto.randomUUID();
+    return generateOrderId();
   }
 
   private async hashSecret(secret: string): Promise<string> {

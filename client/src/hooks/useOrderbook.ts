@@ -28,12 +28,7 @@ export interface UseOrderbookReturn {
     price: number,
     expiresIn?: number
   ) => Promise<string>;
-  requestMatch: (
-    orderId: string,
-    amount: number,
-    maxPrice?: number,
-    minPrice?: number
-  ) => Promise<void>;
+  requestMatch: (orderId: string) => Promise<void>;
   redeemSwap: (swapId: string, secret: string) => Promise<void>;
 
   // State
@@ -146,23 +141,13 @@ export function useOrderbook(): UseOrderbookReturn {
 
   // Request match function
   const requestMatch = useCallback(
-    async (
-      orderId: string,
-      amount: number,
-      maxPrice?: number,
-      minPrice?: number
-    ): Promise<void> => {
+    async (orderId: string): Promise<void> => {
       if (!orderbookServiceRef.current) {
         throw new Error("Orderbook service not initialized");
       }
 
       try {
-        await orderbookServiceRef.current.requestMatch(
-          orderId,
-          amount,
-          maxPrice,
-          minPrice
-        );
+        await orderbookServiceRef.current.requestMatch(orderId);
         updateData(); // Refresh data after requesting match
       } catch (err) {
         const errorMessage =
