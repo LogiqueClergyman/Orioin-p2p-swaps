@@ -9,4 +9,11 @@ export type AssetType = {
   icon: string;
   id: string;
   price: string;
+  chainLogo: string | null;
+};
+
+export type AssetResponseType = {
+  chain: string;
+  icon: string;
+  assets: AssetType[];
 };
