@@ -10,7 +10,8 @@ export default function Swap(){
     const [assets, setAssets] = useState<AssetType[]>([defaultAsset]);
     const [fromAsset, setFromAsset] = useState<AssetType>(defaultAsset);
     const [toAsset, setToAsset] = useState<AssetType>(defaultAsset);
-    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [isFromModalOpen, setIsFromModalOpen] = useState(false);
+    const [isToModalOpen, setIsToModalOpen] = useState(false);
     useEffect(
         ()=>{
             const fetchAndSetAssets = async ()=>{
@@ -42,34 +43,55 @@ export default function Swap(){
         }
     }, [assets]);
 
-    const handleAssetSelect = (asset: AssetType) => {
+    const handleFromAssetSelect = (asset: AssetType) => {
         setFromAsset(asset);
     };
 
-    const handleOpenModal = () => {
-        setIsModalOpen(true);
+    const handleToAssetSelect = (asset: AssetType) => {
+        setToAsset(asset);
     };
 
-    const handleCloseModal = () => {
-        setIsModalOpen(false);
+    const handleOpenFromModal = () => {
+        setIsFromModalOpen(true);
+    };
+
+    const handleCloseFromModal = () => {
+        setIsFromModalOpen(false);
+    };
+
+    const handleOpenToModal = () => {
+        setIsToModalOpen(true);
+    };
+
+    const handleCloseToModal = () => {
+        setIsToModalOpen(false);
     };
     return (
         <div className="w-1/3 flex flex-col items-center justify-start">
             <p className="self-start">Swap</p>
             <div className="rounded-xl w-4/5 h-[40dvh] flex items-center justify-center flex-col gap-2">
-                <div onClick={handleOpenModal} className="cursor-pointer w-full">
+                <div onClick={handleOpenFromModal} className="cursor-pointer w-full">
                     {assets ? <AssetRow {...fromAsset} /> : <AssetRow {...defaultAsset}/>}
                 </div>
                 <ExchangeIcon className="pointer-events-none bg-white rounded-full w-12 aspect-square" />
-                {assets ? <AssetRow {...assets[1]} /> : <AssetRow {...defaultAsset}/>}
+                <div onClick={handleOpenToModal} className="cursor-pointer w-full">
+                    {assets ? <AssetRow {...toAsset} /> : <AssetRow {...defaultAsset}/>}
+                </div>
                 <button className="border-2 rounded-2xl p-2">Place order</button>
             </div>
             
             <AssetModal
-                isOpen={isModalOpen}
-                onClose={handleCloseModal}
+                isOpen={isFromModalOpen}
+                onClose={handleCloseFromModal}
                 assets={assets}
-                onSelectAsset={handleAssetSelect}
+                onSelectAsset={handleFromAssetSelect}
+            />
+            
+            <AssetModal
+                isOpen={isToModalOpen}
+                onClose={handleCloseToModal}
+                assets={assets}
+                onSelectAsset={handleToAssetSelect}
             />
 
         </div>
