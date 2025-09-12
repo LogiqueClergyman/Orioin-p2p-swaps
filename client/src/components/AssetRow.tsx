@@ -5,7 +5,7 @@ export default function AssetRow(){
                 <p className="text-xs text-gray-400">LTP: </p>
                 <p className="text-sm text-black">108$</p>
             </div>
-            <div className="flex items-center justify-between bg-white p-2 w-full">
+            <div className="flex items-center justify-between p-2 w-full">
                 <i>USDC</i>
                 <div className="w-12 flex items-center justify-center flex-wrap">
                     <img className="w-1/2 aspect-square" alt="asset" src="https://garden.imgix.net/token-images/usdc.svg"/>

@@ -25,12 +25,7 @@ export default function Swap(){
             <p className="self-start">Swap</p>
             <div className="rounded-xl bg-[#D7D5D5] w-4/5 h-[40dvh] flex items-center justify-center flex-col gap-2">
                 <AssetRow/>
-                <div
-                    className="text-black"
-                >
-                    <div className="h-8 w-8 origin-center rounded-full border border-light-grey bg-white p-1.5 transition-transform hover:scale-[1.1]"></div>
-                    <ExchangeIcon className="pointer-events-none absolute bottom-1.5 left-1.5" />
-                </div>
+                <ExchangeIcon className="pointer-events-none bg-white rounded-full w-12 aspect-square" />
                 <AssetRow/>
             </div>
         </div>
