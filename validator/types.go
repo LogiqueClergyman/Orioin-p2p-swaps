@@ -15,7 +15,9 @@ type Swap struct {
 	SwapID                string  `json:"swap_id"`
 	AssetID               string  `json:"asset_id"`
 	Chain                 string  `json:"chain"`
+	ChainID               string  `json:"chain_id"`
 	Asset                 string  `json:"asset"`
+	Decimals              int     `json:"decimals"`
 	HTLCAddress           string  `json:"htlc_address"`
 	TokenAddress          string  `json:"token_address"`
 	Initiator             string  `json:"initiator"`
