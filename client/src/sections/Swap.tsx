@@ -28,7 +28,7 @@ import {
 import { parseAssetName } from "../utils/helpers";
 
 const defaultToAsset = {
-  chain: "arbitrum_sepolia",
+  chain: "evm:421614",
   chainLogo: "https://garden.imgix.net/chain_images/arbitrumSepolia.svg",
   htlc: {
     address: "0xFBD30cB9313fe580031A7E0258693E1cec002803",
@@ -61,6 +61,54 @@ export default function Swap() {
   const [isFromModalOpen, setIsFromModalOpen] = useState(false);
   const [isToModalOpen, setIsToModalOpen] = useState(false);
   const [isCreatingOrder, setIsCreatingOrder] = useState(false);
+  const [isUpdatingFrom, setIsUpdatingFrom] = useState(false);
+  const [isUpdatingTo, setIsUpdatingTo] = useState(false);
+
+  // Update toSwap when fromSwap changes (user edits from amount)
+  useEffect(() => {
+    if (isUpdatingTo || isUpdatingFrom) return; // Skip if we're already updating
+
+    const fromAsset = assets.find(
+      (asset) => asset.id.toLowerCase() == fromSwap.asset.id.toLowerCase()
+    );
+    const toAsset = assets.find(
+      (asset) => asset.id.toLowerCase() == toSwap.asset.id.toLowerCase()
+    );
+    if (!fromAsset || !toAsset) {
+      console.error("not found");
+      return;
+    }
+
+    const fiat = Number(fromSwap.amount) * parseFloat(fromAsset.price);
+    const target = Number(fiat) / parseFloat(toAsset?.price);
+
+    setIsUpdatingTo(true);
+    setToSwap((prev) => ({ ...prev, amount: target }));
+    setTimeout(() => setIsUpdatingTo(false), 0);
+  }, [fromSwap.amount, fromSwap.asset.id, assets]);
+
+  // Update fromSwap when toSwap changes (user edits to amount)
+  useEffect(() => {
+    if (isUpdatingFrom || isUpdatingTo) return; // Skip if we're already updating
+
+    const fromAsset = assets.find(
+      (asset) => asset.id.toLowerCase() == fromSwap.asset.id.toLowerCase()
+    );
+    const toAsset = assets.find(
+      (asset) => asset.id.toLowerCase() == toSwap.asset.id.toLowerCase()
+    );
+    if (!fromAsset || !toAsset) {
+      console.error("not found");
+      return;
+    }
+
+    const fiat = Number(toSwap.amount) * parseFloat(toAsset.price);
+    const target = Number(fiat) / parseFloat(fromAsset?.price);
+
+    setIsUpdatingFrom(true);
+    setFromSwap((prev) => ({ ...prev, amount: target }));
+    setTimeout(() => setIsUpdatingFrom(false), 0);
+  }, [toSwap.amount, toSwap.asset.id, assets]);
   useEffect(() => {
     const fetchAndSetAssets = async () => {
       try {

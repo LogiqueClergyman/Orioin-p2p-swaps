@@ -24,7 +24,7 @@ export const defaultAsset = {
   htlc: null,
   decimals: 8,
   icon: "https://garden.imgix.net/token-images/bitcoin.svg",
-  id: "btc:btc",
+  id: "bitcoin_testnet:btc",
   price: "114895",
 };
 
