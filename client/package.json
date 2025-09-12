@@ -10,15 +10,35 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@chainsafe/libp2p-gossipsub": "^14.1.1",
+    "@chainsafe/libp2p-noise": "^16.1.4",
+    "@chainsafe/libp2p-yamux": "^7.0.4",
+    "@gardenfi/core": "2.5.3",
+    "@gardenfi/garden-book": "0.2.2",
+    "@gardenfi/orderbook": "2.5.3",
+    "@gardenfi/react-hooks": "2.5.3",
+    "@gardenfi/utils": "2.5.3",
+    "@gardenfi/wallet-connectors": "2.3.6-beta.5",
+    "@libp2p/bootstrap": "^11.0.47",
+    "@libp2p/identify": "^3.0.39",
+    "@libp2p/websockets": "^9.2.19",
+    "@rainbow-me/rainbowkit": "^2.2.8",
     "@tailwindcss/vite": "^4.1.13",
-    "react": "^19.1.1",
-    "react-dom": "^19.1.1",
-    "tailwindcss": "^4.1.13"
+    "@tanstack/react-query": "^5.87.4",
+    "axios": "^1.12.0",
+    "bitcoinjs-lib": "^6.1.7",
+    "helia": "^5.5.1",
+    "libp2p": "^2.10.0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "tailwindcss": "^4.1.13",
+    "viem": "^2.37.5",
+    "wagmi": "^2.16.9"
   },
   "devDependencies": {
     "@eslint/js": "^9.33.0",
-    "@types/react": "^19.1.10",
-    "@types/react-dom": "^19.1.7",
+    "@types/react": "^18.2.43",
+    "@types/react-dom": "^18.2.17",
     "@vitejs/plugin-react": "^5.0.0",
     "eslint": "^9.33.0",
     "eslint-plugin-react-hooks": "^5.2.0",
@@ -26,7 +46,9 @@
     "globals": "^16.3.0",
     "typescript": "~5.8.3",
     "typescript-eslint": "^8.39.1",
-    "vite": "^7.1.2"
+    "vite": "^7.1.2",
+    "vite-plugin-node-polyfills": "^0.24.0",
+    "vite-plugin-wasm": "^3.5.0"
   },
-  "packageManager": "yarn@4.9.1+sha512.f95ce356460e05be48d66401c1ae64ef84d163dd689964962c6888a9810865e39097a5e9de748876c2e0bf89b232d583c33982773e9903ae7a76257270986538"
+  "packageManager": "yarn@4.5.1"
 }
