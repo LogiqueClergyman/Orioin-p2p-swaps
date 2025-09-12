@@ -9,11 +9,14 @@ import {
 } from "../types/asset";
 import axios from "axios";
 import { ASSETS_URL } from "../utils/api";
+import { useAccount } from "wagmi";
 
 export default function Orderbook() {
   const ipns = new IPNSService();
+  const { address } = useAccount();
   const [orders, setOrders] = useState<SwapOrder[]>([]);
   const [assets, setAssets] = useState<AssetType[]>([defaultAsset]);
+  const [userOrders, setUserOrders] = useState<SwapOrder[]>([]);
 
   useEffect(() => {
     const getOrders = async () => {
@@ -55,6 +58,16 @@ export default function Orderbook() {
     // Cleanup interval on component unmount
     return () => clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    if (address) {
+      let userSpecificOrders = orders.filter(
+        (order) =>
+          order.source_swap.initiator.toLowerCase() === address.toLowerCase()
+      );
+      setUserOrders(userSpecificOrders);
+    }
+  }, [orders, address]);
   const [showOpenOrders, setShowOpenOrders] = useState(true);
   return (
     <div className="w-2/3">
@@ -102,11 +115,19 @@ export default function Orderbook() {
               </th>
             </tr>
           </thead>
-          <tbody className="bg-[#0a0a0a] overflow-y-auto">
-            {orders.map((tx, index) => (
-              <TransactionRow key={index} tx={tx} assets={assets} />
-            ))}
-          </tbody>
+          {showOpenOrders ? (
+            <tbody className="bg-[#0a0a0a] overflow-y-auto">
+              {orders.map((tx, index) => (
+                <TransactionRow key={index} tx={tx} assets={assets} />
+              ))}
+            </tbody>
+          ) : (
+            <tbody className="bg-[#0a0a0a] overflow-y-auto">
+              {userOrders.map((tx, index) => (
+                <TransactionRow key={index} tx={tx} assets={assets} />
+              ))}
+            </tbody>
+          )}
         </table>
       </div>
     </div>
