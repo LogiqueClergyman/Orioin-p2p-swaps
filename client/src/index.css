@@ -1,1 +1,9 @@
 @import "tailwindcss";
+
+button[data-testid="rk-connect-button"] {
+  background: #facc15 !important;
+  color: white !important;
+  font-weight: 600 !important;
+  border-radius: 0.75rem !important;
+  transition: all 0.3s ease !important;
+}
