@@ -10,9 +10,9 @@ import {
   baseSepolia,
 } from "wagmi/chains";
 import { QueryClientProvider, QueryClient } from "@tanstack/react-query";
+import { StrictMode } from "react";
 import type { ReactNode } from "react";
 import CustomAvatar from "../components/Avatar";
-
 export const config = getDefaultConfig({
   appName: "Orion P2P Swaps",
   projectId: import.meta.env.VITE_PUBLIC_WALLET_CONNECT_ID || "demo-project-id", // Fallback for development
@@ -46,12 +46,17 @@ interface ProvidersProps {
 
 export function Providers({ children }: ProvidersProps) {
   return (
-    <WagmiProvider config={config}>
+    <StrictMode>
       <QueryClientProvider client={queryClient}>
-        <RainbowKitProvider avatar={CustomAvatar} showRecentTransactions={true}>
-          {children}
-        </RainbowKitProvider>
+        <WagmiProvider config={config}>
+          <RainbowKitProvider
+            avatar={CustomAvatar}
+            showRecentTransactions={true}
+          >
+            {children}
+          </RainbowKitProvider>
+        </WagmiProvider>
       </QueryClientProvider>
-    </WagmiProvider>
+    </StrictMode>
   );
 }

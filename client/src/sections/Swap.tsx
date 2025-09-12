@@ -14,9 +14,11 @@ import { useAccount, useConnect, useWriteContract } from "wagmi";
 import { HTLC_ABI } from "../types/htlc";
 import { waitForTransactionReceipt } from "wagmi/actions";
 import { config } from "../providers/WalletProvider";
+import { useBitcoinWallet } from "@gardenfi/wallet-connectors";
 
 export default function Swap() {
   const { isConnected } = useAccount();
+  const { provider } = useBitcoinWallet();
   const { connect, connectors } = useConnect();
   const [assets, setAssets] = useState<AssetType[]>([defaultAsset]);
   const [fromSwap, setFromSwap] = useState<SwapParams>({

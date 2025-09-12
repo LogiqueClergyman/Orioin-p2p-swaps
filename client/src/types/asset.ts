@@ -32,3 +32,15 @@ export type SwapParams = {
   asset: AssetType;
   amount: number;
 };
+
+export type OrderStatus = "Not inited" | "Pending" | "Completed";
+
+export type Transaction = {
+  createdAt: string;
+  fromAddress: string;
+  toAddress: string;
+  fromToken: string;
+  toToken: string;
+  fees: string;
+  status: OrderStatus;
+};
