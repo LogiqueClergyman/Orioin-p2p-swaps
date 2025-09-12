@@ -106,15 +106,23 @@ export class OrderbookService {
     this.orders.set(orderId, order);
 
     // Publish to the network
+    console.log(`📤 Publishing order to network: ${orderId}`);
+    console.log(
+      `📊 Connected peers before publish: ${this.pubsub.getConnectedPeersCount()}`
+    );
+
     await this.pubsub.publishCreateOrder(order, this.peerId);
 
-    console.log(`Created order: ${orderId}`);
+    console.log(`✅ Created and published order: ${orderId}`);
     return orderId;
   }
 
   // Handle new orders from other peers
   private handleNewOrder(message: CreateOrderMessage): void {
     const { order } = message;
+
+    console.log(`📥 Received order message: ${order.id} from ${order.maker}`);
+    console.log(`🆔 My peer ID: ${this.peerId}`);
 
     // Only store orders from other peers
     if (order.maker !== this.peerId) {
@@ -131,7 +139,9 @@ export class OrderbookService {
       };
 
       this.openOrders.set(order.id, openOrder);
-      console.log(`Received new order from peer: ${order.id}`);
+      console.log(`✅ Added order to open orders: ${order.id}`);
+    } else {
+      console.log(`⏭️ Ignoring my own order: ${order.id}`);
     }
   }
 

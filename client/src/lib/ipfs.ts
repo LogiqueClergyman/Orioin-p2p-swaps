@@ -1,7 +1,7 @@
 import { createHelia } from "helia";
 import { gossipsub } from "@chainsafe/libp2p-gossipsub";
 import { yamux } from "@chainsafe/libp2p-yamux";
-// import { noise } from "@libp2p/noise";
+import { noise } from "@chainsafe/libp2p-noise";
 import { identify } from "@libp2p/identify";
 import { webSockets } from "@libp2p/websockets";
 import { bootstrap } from "@libp2p/bootstrap";
@@ -9,14 +9,8 @@ import { createLibp2p, type Libp2p } from "libp2p";
 
 // Bootstrap nodes for IPFS network discovery
 const BOOTSTRAP_NODES = [
-  "/dnsaddr/bootstrap.libp2p.io/p2p/QmNnooDu7bfjPFoTZYxMNLWUQJyrVwtbZg5gBMjTezGAJN",
-  "/dnsaddr/bootstrap.libp2p.io/p2p/QmQCU2EcMqAqQPR2i9bChDtGNJchTbq5TbXJJ16u19uLTa",
-  "/dnsaddr/bootstrap.libp2p.io/p2p/QmbLHAnMoJPWSCR5Zhtx6BHJX9KiKNN6tpvbUcqanj75Nb",
-  "/dnsaddr/bootstrap.libp2p.io/p2p/QmcZf59bWwK5XFi76CZX8cbJ4BhTzzA3gU1ZjYZcYW3dwt",
-  "/dnsaddr/ipfs.io/p2p/QmNnooDu7bfjPFoTZYxMNLWUQJyrVwtbZg5gBMjTezGAJN",
-  "/dnsaddr/ipfs.io/p2p/QmQCU2EcMqAqQPR2i9bChDtGNJchTbq5TbXJJ16u19uLTa",
-  "/dnsaddr/ipfs.io/p2p/QmbLHAnMoJPWSCR5Zhtx6BHJX9KiKNN6tpvbUcqanj75Nb",
-  "/dnsaddr/ipfs.io/p2p/QmcZf59bWwK5XFi76CZX8cbJ4BhTzzA3gU1ZjYZcYW3dwt",
+  // Your custom IPFS node (prioritized) - WebSocket for browser compatibility
+  "/ip4/10.67.22.68/tcp/4002/ws/p2p/12D3KooWGTXcC5oWxg2JtW7nKDrLvcpEunVFWsZCKRan7k25hLx7",
 ];
 
 export class IPFSService {
@@ -31,6 +25,7 @@ export class IPFSService {
       this.libp2p = await createLibp2p({
         transports: [webSockets()],
         streamMuxers: [yamux()],
+        connectionEncrypters: [noise()],
         services: {
           identify: identify(),
           pubsub: gossipsub({
@@ -110,9 +105,19 @@ export class IPFSService {
           // Only try to dial if we don't already have many connections
           const currentPeers = this.libp2p?.getPeers()?.length || 0;
           if (currentPeers < 5) {
-            this.libp2p?.dial(event.detail.id).catch((error) => {
-              console.log("❌ Failed to dial peer:", peerId, error.message);
-            });
+            // For our custom IPFS node, use the direct WebSocket address
+            if (
+              peerId === "12D3KooWGTXcC5oWxg2JtW7nKDrLvcpEunVFWsZCKRan7k25hLx7"
+            ) {
+              console.log(
+                "🎯 Found our custom IPFS node, using direct WebSocket connection"
+              );
+              this.tryConnectToBootstrapNodes().catch(console.error);
+            } else {
+              this.libp2p?.dial(event.detail.id).catch((error) => {
+                console.log("❌ Failed to dial peer:", peerId, error.message);
+              });
+            }
           }
         }
       });
@@ -156,10 +161,80 @@ export class IPFSService {
     return this.libp2p;
   }
 
+  // Connect to a specific IPFS node
+  async connectToNode(multiaddr: string): Promise<void> {
+    if (!this.libp2p) {
+      throw new Error("Libp2p not initialized");
+    }
+
+    try {
+      console.log("🔄 Attempting to connect to node:", multiaddr);
+
+      // Parse the multiaddr to extract peer ID
+      const { multiaddr: Multiaddr } = await import("@multiformats/multiaddr");
+      const { peerIdFromString } = await import("@libp2p/peer-id");
+
+      const addr = Multiaddr(multiaddr);
+      const peerIdStr = addr.getPeerId();
+
+      if (!peerIdStr) {
+        throw new Error("Could not extract peer ID from multiaddr");
+      }
+
+      const peerId = peerIdFromString(peerIdStr);
+      await this.libp2p.dial(peerId);
+      console.log("✅ Successfully connected to node:", multiaddr);
+    } catch (error) {
+      console.error("❌ Failed to connect to node:", multiaddr, error);
+      throw error;
+    }
+  }
+
   private async tryConnectToBootstrapNodes(): Promise<void> {
     if (!this.libp2p) return;
 
-    // Try to connect to a few bootstrap nodes
+    // Add your custom IPFS node here
+    const customNodes = [
+      // WebSocket connection (should work in browser)
+      "/dns4/172-33-0-6.k51qzi5uqu5dkzr5cmh7fqzv1yuhg3488owbpnkiew7zq3npqtnfaevkdqpr41.libp2p.direct/tcp/4001/tls/ws/p2p/12D3KooWNojBXHHWTTPf6XL82J3HmNwUffgVdJTjS8tFRQxbU2XS/p2p-circuit/p2p/12D3KooWGTXcC5oWxg2JtW7nKDrLvcpEunVFWsZCKRan7k25hLx7",
+    ];
+
+    // Try to connect to your custom nodes first
+    for (const multiaddr of customNodes) {
+      try {
+        console.log("🔄 Attempting to connect to custom node:", multiaddr);
+
+        // Parse the multiaddr to extract peer ID
+        const { multiaddr: Multiaddr } = await import(
+          "@multiformats/multiaddr"
+        );
+        const { peerIdFromString } = await import("@libp2p/peer-id");
+
+        const addr = Multiaddr(multiaddr);
+        const peerIdStr = addr.getPeerId();
+
+        console.log("🔍 Parsed multiaddr:", addr.toString());
+        console.log("🔍 Extracted peer ID:", peerIdStr);
+
+        if (!peerIdStr) {
+          throw new Error("Could not extract peer ID from multiaddr");
+        }
+
+        const peerId = peerIdFromString(peerIdStr);
+        console.log("🔍 Created peer ID object:", peerId.toString());
+
+        await this.libp2p.dial(peerId);
+        console.log("✅ Successfully connected to custom node:", multiaddr);
+        return; // Stop after first successful connection
+      } catch (error) {
+        console.log("❌ Failed to connect to custom node:", multiaddr);
+        console.log("❌ Error details:", error);
+        console.log("❌ Error message:", error.message);
+        console.log("❌ Error stack:", error.stack);
+      }
+    }
+
+    // Fallback to bootstrap nodes
     const bootstrapPeers = [
       "QmNnooDu7bfjPFoTZYxMNLWUQJyrVwtbZg5gBMjTezGAJN",
       "QmQCU2EcMqAqQPR2i9bChDtGNJchTbq5TbXJJ16u19uLTa",

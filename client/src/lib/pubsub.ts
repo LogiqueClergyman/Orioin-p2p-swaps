@@ -33,11 +33,14 @@ export class PubSubService {
 
       // Set up message handler for this topic
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (this.libp2p.services.pubsub as any).addEventListener("message", (event: any) => {
-        if (event.detail.topic === topic) {
-          this.handleMessage(topic, event.detail.data);
+      (this.libp2p.services.pubsub as any).addEventListener(
+        "message",
+        (event: any) => {
+          if (event.detail.topic === topic) {
+            this.handleMessage(topic, event.detail.data);
+          }
         }
-      });
+      );
     } catch (error) {
       console.error(`Failed to subscribe to topic ${topic}:`, error);
       throw error;
@@ -105,11 +108,13 @@ export class PubSubService {
       const messageStr = new TextDecoder().decode(data);
       const message: OrderbookMessage = JSON.parse(messageStr);
 
-      console.log(`Received message on topic ${topic}:`, message.type);
+      console.log(`📨 Received message on topic ${topic}:`, message.type);
+      console.log(`📨 Message content:`, message);
 
       // Call registered handlers for this message type
       const handlers = this.messageHandlers.get(message.type);
       if (handlers) {
+        console.log(`📨 Found ${handlers.size} handlers for ${message.type}`);
         handlers.forEach((handler) => {
           try {
             handler(message);
@@ -120,6 +125,8 @@ export class PubSubService {
             );
           }
         });
+      } else {
+        console.log(`⚠️ No handlers found for message type: ${message.type}`);
       }
     } catch (error) {
       console.error(`Failed to parse message from topic ${topic}:`, error);
