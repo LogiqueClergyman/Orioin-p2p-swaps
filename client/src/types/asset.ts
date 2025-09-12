@@ -27,3 +27,8 @@ export const defaultAsset = {
   id: "btc:btc",
   price: "114895",
 };
+
+export type SwapParams = {
+  asset: AssetType;
+  amount: number;
+};

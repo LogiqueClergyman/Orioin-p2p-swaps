@@ -1,20 +1,18 @@
-import type { AssetType } from "../types/asset";
+import type { SwapParams } from "../types/asset";
 import { parseAssetName } from "../utils/helpers";
 
-export default function AssetRow(asset: AssetType){
+export default function AssetRow(swapAsset: SwapParams){
     return (
-        <div className="w-full h-fit">
-            <div className="flex items-center justify-end self-end gap-1 mx-2 px-2">
-                <p className="text-xs text-gray-400">LTP: </p>
-                <p className="text-sm text-black">${asset?.price}</p>
+        <div className="w-full h-fit bg-[#18022F66] cut-path p-2 gap-2 flex flex-col">
+            <div className="text-[#656565] text-xs flex w-full items-center justify-between text-crow-regular">
+                <p>You pay</p>
+                <p>${swapAsset.asset?.price}</p>
             </div>
-            <div className="flex items-center justify-between p-2 w-full">
-                <p className="font-semibold">{parseAssetName(asset?.id??":")}</p>
-                <div className="w-12 flex items-center justify-center relative right-0">
-                    <img className="w-6 h-6 rounded-full absolute z-10 -left-1 border-2 border-white shadow-sm" alt="asset" src={asset.icon}/>
-                    <div className="bg-white w-6 h-6 rounded-full">
-                        <img className="w-6 h-6 rounded-full" alt="chain" src={asset.chainLogo || "https://garden.imgix.net/token-images/bitcoin.svg"}/>
-                    </div>
+            <div className="flex items-center gap-2 justify-between">
+                <p className="text-[#656565] text-3xl text-orbitron-regular">{swapAsset.amount}</p>
+                <div className="flex items-center justify-center text-crow-regular text-white gap-2 text-[14px] bg-[#121212] px-4 py-2 rounded-full">
+                    <img alt="selected-logo" src={swapAsset.asset.icon}/>
+                    <p>{parseAssetName(swapAsset.asset.id)}</p>
                 </div>
             </div>
         </div>

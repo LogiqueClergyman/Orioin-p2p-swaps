@@ -14,6 +14,13 @@
   font-style: normal;
 }
 
+@font-face {
+  font-family: "Orbitron";
+  src: url("./fonts/Orbitron-VariableFont_wght.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+}
+
 button[data-testid="rk-connect-button"] {
   background-color: #8ee3fb !important;
   color: black !important;
@@ -35,7 +42,7 @@ button[data-testid="rk-connect-button"] {
   transition: all 0.2s ease !important;
 }
 
-.cut-btn {
+.cut-path {
   clip-path: polygon(
     0 0%,
     calc(100% - 15px) 0%,
@@ -56,7 +63,12 @@ body {
   font-family: "Black Crow", sans-serif;
 }
 
-.font-black-crow-regular {
+.text-crow-regular {
   font-family: "Black Crow Regular", sans-serif;
+  font-weight: 400;
+}
+
+.text-orbitron-regular {
+  font-family: "Orbitron", sans-serif;
   font-weight: 400;
 }
