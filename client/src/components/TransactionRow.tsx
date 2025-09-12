@@ -5,9 +5,10 @@ import { formatTimeAgo, normalizeAmount, parseAddress } from "../utils/helpers";
 interface TransactionRowProps {
   tx: SwapOrder;
   assets: AssetType[];
+  onOrderClick?: (order: SwapOrder) => void;
 }
 
-export default function TransactionRow({ tx, assets }: TransactionRowProps) {
+export default function TransactionRow({ tx, assets, onOrderClick }: TransactionRowProps) {
   const [sourcePrice, setSourcePrice] = useState<number>(0);
   const [destPrice, setDestPrice] = useState<number>(0);
 
@@ -54,8 +55,23 @@ export default function TransactionRow({ tx, assets }: TransactionRowProps) {
     }
   };
 
+  const handleClick = () => {
+    if (tx.status === "active" && onOrderClick) {
+      onOrderClick(tx);
+    }
+  };
+
+  const isClickable = tx.status === "active";
+
   return (
-    <tr className="border-b border-[#333] hover:bg-[#1a1a1a] transition-colors">
+    <tr 
+      className={`border-b border-[#333] transition-colors ${
+        isClickable 
+          ? "hover:bg-[#1a1a1a] cursor-pointer" 
+          : "hover:bg-[#0f0f0f]"
+      }`}
+      onClick={handleClick}
+    >
       <td className="px-4 py-3 text-[#EFEFEF] text-sm font-medium">
         {formatTimeAgo(tx.created_at)}
       </td>

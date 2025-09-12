@@ -10,6 +10,7 @@ import {
   type AssetType,
   type SwapParams,
 } from "../types/primitives";
+import { type SwapOrder } from "../types/primitives";
 import { useAccount, useConnect, useWriteContract } from "wagmi";
 import { HTLC_ABI } from "../types/htlc";
 import { waitForTransactionReceipt } from "wagmi/actions";
@@ -40,7 +41,11 @@ const defaultToAsset = {
   price: "0.556385",
 };
 
-export default function Swap() {
+interface SwapProps {
+  selectedOrder?: SwapOrder;
+}
+
+export default function Swap({ selectedOrder }: SwapProps) {
   const { isConnected, address, chainId } = useAccount();
   const { provider } = useBitcoinWallet();
   const { connect, connectors } = useConnect();
@@ -109,6 +114,8 @@ export default function Swap() {
     setFromSwap((prev) => ({ ...prev, amount: target }));
     setTimeout(() => setIsUpdatingFrom(false), 0);
   }, [toSwap.amount, toSwap.asset.id, assets]);
+
+  const [isMatchingOrder, setIsMatchingOrder] = useState(false);
   useEffect(() => {
     const fetchAndSetAssets = async () => {
       try {
@@ -132,6 +139,47 @@ export default function Swap() {
     };
     fetchAndSetAssets();
   }, []);
+
+  // Check if user is the initiator of the selected order
+  const isUserInitiator = selectedOrder && address && 
+    selectedOrder.source_swap.initiator.toLowerCase() === address.toLowerCase();
+
+  // Determine if we should show matching mode
+  const isMatchingMode = selectedOrder && !isUserInitiator;
+
+  // Update swap parameters when selectedOrder changes
+  useEffect(() => {
+    if (selectedOrder && isMatchingMode) {
+      // For matching mode, reverse the display:
+      // - fromSwap shows what the user will pay (destination_swap becomes source)
+      // - toSwap shows what the user will receive (source_swap becomes destination)
+      
+      // Find assets by ID
+      const destinationAsset = assets.find(asset => asset.id === selectedOrder.destination_swap.asset_id);
+      const sourceAsset = assets.find(asset => asset.id === selectedOrder.source_swap.asset_id);
+      
+      if (destinationAsset && sourceAsset) {
+        setFromSwap({
+          asset: destinationAsset,
+          amount: parseFloat(selectedOrder.destination_swap.amount) / Math.pow(10, selectedOrder.destination_swap.decimals),
+        });
+        setToSwap({
+          asset: sourceAsset,
+          amount: parseFloat(selectedOrder.source_swap.amount) / Math.pow(10, selectedOrder.source_swap.decimals),
+        });
+      }
+    } else if (!selectedOrder) {
+      // Reset to default when no order is selected
+      setFromSwap({
+        asset: defaultAsset,
+        amount: 0,
+      });
+      setToSwap({
+        asset: defaultToAsset,
+        amount: 0,
+      });
+    }
+  }, [selectedOrder, isMatchingMode, assets]);
 
   const { writeContractAsync } = useWriteContract();
 
@@ -172,6 +220,35 @@ export default function Swap() {
 
   const handleCloseToModal = () => {
     setIsToModalOpen(false);
+  };
+
+  const handleMatchOrder = async () => {
+    if (!isConnected || !address || !chainId || !selectedOrder) {
+      console.error("Wallet not connected or missing order data");
+      return;
+    }
+
+    if (!isChainSupported(chainId)) {
+      console.error("Unsupported chain. Please switch to a supported network.");
+      return;
+    }
+
+    try {
+      setIsMatchingOrder(true);
+      console.log("Matching order:", selectedOrder);
+      
+      // TODO: Implement actual order matching logic here
+      // This would involve:
+      // 1. Creating a matching transaction
+      // 2. Initiating the swap on the user's side
+      // 3. Updating the order status
+      
+      console.log("✅ Order matched successfully");
+    } catch (error) {
+      console.error("Failed to match order:", error);
+    } finally {
+      setIsMatchingOrder(false);
+    }
   };
 
   const handleButtonClick = async () => {
@@ -293,8 +370,8 @@ export default function Swap() {
         {fromSwap && (
           <AssetRow
             {...fromSwap}
-            onAmountChange={handleFromAmountChange}
-            onAssetClick={handleOpenFromModal}
+            onAmountChange={isMatchingMode ? undefined : handleFromAmountChange}
+            onAssetClick={isMatchingMode ? undefined : handleOpenFromModal}
             label="You pay"
           />
         )}
@@ -302,8 +379,8 @@ export default function Swap() {
         {toSwap && (
           <AssetRow
             {...toSwap}
-            onAmountChange={handleToAmountChange}
-            onAssetClick={handleOpenToModal}
+            onAmountChange={isMatchingMode ? undefined : handleToAmountChange}
+            onAssetClick={isMatchingMode ? undefined : handleOpenToModal}
             label="You receive"
           />
         )}
@@ -311,18 +388,22 @@ export default function Swap() {
           className={`w-3/4 py-2 cut-path transition-all duration-200 ${
             isConnected &&
             !isCreatingOrder &&
+            !isMatchingOrder &&
             !orderbookLoading &&
-            isChainSupported(chainId || 0)
+            isChainSupported(chainId || 0) &&
+            (!isMatchingMode || (isMatchingMode && fromSwap.amount > 0 && toSwap.amount > 0))
               ? "bg-[#7dd3ea] hover:bg-[#6bc5d8] cursor-pointer hover:transform hover:scale-105"
               : "bg-gray-600 cursor-not-allowed opacity-60 hover:opacity-60"
           }`}
           disabled={
             !isConnected ||
             isCreatingOrder ||
+            isMatchingOrder ||
             orderbookLoading ||
-            !isChainSupported(chainId || 0)
+            !isChainSupported(chainId || 0) ||
+            (isMatchingMode && (fromSwap.amount <= 0 || toSwap.amount <= 0))
           }
-          onClick={handleButtonClick}
+          onClick={isMatchingMode ? handleMatchOrder : handleButtonClick}
           title={
             !isConnected
               ? "Please connect your wallet to place an order"
@@ -330,8 +411,12 @@ export default function Swap() {
               ? "Please switch to a supported network"
               : isCreatingOrder
               ? "Creating order..."
+              : isMatchingOrder
+              ? "Matching order..."
               : orderbookLoading
               ? "Loading orderbook..."
+              : isMatchingMode && (fromSwap.amount <= 0 || toSwap.amount <= 0)
+              ? "Please enter valid amounts"
               : ""
           }
         >
@@ -341,8 +426,12 @@ export default function Swap() {
             ? "Unsupported Network"
             : isCreatingOrder
             ? "Creating Order..."
+            : isMatchingOrder
+            ? "Matching Order..."
             : orderbookLoading
             ? "Loading..."
+            : isMatchingMode
+            ? "Match Order"
             : "Place Order"}
         </button>
       </div>

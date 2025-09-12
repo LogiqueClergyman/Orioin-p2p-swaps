@@ -11,7 +11,11 @@ import axios from "axios";
 import { ASSETS_URL } from "../utils/api";
 import { useAccount } from "wagmi";
 
-export default function Orderbook() {
+interface OrderbookProps {
+  onOrderClick?: (order: SwapOrder) => void;
+}
+
+export default function Orderbook({ onOrderClick }: OrderbookProps) {
   const ipns = new IPNSService();
   const { address } = useAccount();
   const [orders, setOrders] = useState<SwapOrder[]>([]);
@@ -118,13 +122,13 @@ export default function Orderbook() {
           {showOpenOrders ? (
             <tbody className="bg-[#0a0a0a] overflow-y-auto">
               {orders.map((tx, index) => (
-                <TransactionRow key={index} tx={tx} assets={assets} />
+                <TransactionRow key={index} tx={tx} assets={assets} onOrderClick={onOrderClick} />
               ))}
             </tbody>
           ) : (
             <tbody className="bg-[#0a0a0a] overflow-y-auto">
               {userOrders.map((tx, index) => (
-                <TransactionRow key={index} tx={tx} assets={assets} />
+                <TransactionRow key={index} tx={tx} assets={assets} onOrderClick={onOrderClick} />
               ))}
             </tbody>
           )}
