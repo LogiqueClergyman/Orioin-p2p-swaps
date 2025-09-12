@@ -1,6 +1,6 @@
 import "@rainbow-me/rainbowkit/styles.css";
 import { getDefaultConfig, RainbowKitProvider } from "@rainbow-me/rainbowkit";
-import { http, WagmiProvider } from "wagmi";
+import { cookieStorage, createStorage, http, WagmiProvider } from "wagmi";
 import {
   sepolia,
   arbitrumSepolia,
@@ -11,6 +11,7 @@ import {
 } from "wagmi/chains";
 import { QueryClientProvider, QueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+import CustomAvatar from "../components/Avatar";
 
 export const config = getDefaultConfig({
   appName: "Orion P2P Swaps",
@@ -32,6 +33,9 @@ export const config = getDefaultConfig({
     [citreaTestnet.id]: http(),
     [baseSepolia.id]: http(),
   },
+  storage: createStorage({
+    storage: cookieStorage,
+  }),
 });
 
 const queryClient = new QueryClient();
@@ -44,7 +48,9 @@ export function Providers({ children }: ProvidersProps) {
   return (
     <WagmiProvider config={config}>
       <QueryClientProvider client={queryClient}>
-        <RainbowKitProvider>{children}</RainbowKitProvider>
+        <RainbowKitProvider avatar={CustomAvatar} showRecentTransactions={true}>
+          {children}
+        </RainbowKitProvider>
       </QueryClientProvider>
     </WagmiProvider>
   );
