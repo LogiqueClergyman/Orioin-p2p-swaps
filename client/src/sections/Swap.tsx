@@ -77,7 +77,7 @@ export default function Swap(){
                 <div onClick={handleOpenToModal} className="cursor-pointer w-full">
                     {assets ? <AssetRow {...toAsset} /> : <AssetRow {...defaultAsset}/>}
                 </div>
-                <button className="border-2 rounded-2xl p-2">Place order</button>
+                <button className="border-[1px] rounded-xl p-2 w-full">Place order</button>
             </div>
             
             <AssetModal

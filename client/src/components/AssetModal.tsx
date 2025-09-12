@@ -1,5 +1,5 @@
 import type { AssetType } from "../types/asset";
-import { parseAssetName } from "../utils/helpers";
+import { parseAssetName, parseChainName } from "../utils/helpers";
 
 interface AssetModalProps {
   isOpen: boolean;
@@ -17,8 +17,8 @@ export default function AssetModal({ isOpen, onClose, assets, onSelectAsset }: A
   };
 
   return (
-    <div className="fixed inset-0 bg-neutral-100 bg-opacity-20 flex items-center justify-center z-50">
-      <div className="bg-white rounded-xl p-6 max-w-md w-full mx-4 max-h-[80vh] overflow-hidden flex flex-col">
+    <div className="fixed inset-0 backdrop-blur-sm bg-white/10 flex items-center justify-center z-50">
+      <div className="bg-white rounded-xl p-6 max-w-md w-full mx-4 max-h-[80vh] overflow-hidden flex flex-col shadow-2xl">
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-xl font-semibold">Select Asset</h2>
           <button
@@ -52,7 +52,7 @@ export default function AssetModal({ isOpen, onClose, assets, onSelectAsset }: A
                   </div>
                   <div>
                     <p className="font-medium">{parseAssetName(asset.id)}</p>
-                    <p className="text-sm text-gray-500 capitalize">{asset.chain}</p>
+                    <p className="text-sm text-gray-500 capitalize">{parseChainName(asset.chain)}</p>
                   </div>
                 </div>
                 <div className="text-right">
