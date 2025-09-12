@@ -76,7 +76,7 @@ export default function Swap(){
     return (
         <div className="w-1/3 flex flex-col items-center justify-start">
             <p className="self-start text-[#EFEFEF] text-crow-regular">SWAP</p>
-            <div className="w-full h-[40dvh] flex items-center justify-center flex-col gap-4 border-[0.5px] rounded-xl p-2 bg-[#570AA466]">
+            <div className="w-full h-[40dvh] flex items-center justify-center flex-col gap-4 border-[0.5px] cut-path p-2 bg-[#570AA466]">
                 {fromSwap && (
                     <AssetRow 
                         {...fromSwap} 
