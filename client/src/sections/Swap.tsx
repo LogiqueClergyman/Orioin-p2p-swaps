@@ -3,18 +3,10 @@ import AssetRow from "../components/AssetRow";
 import { ASSETS_URL } from "../utils/api";
 import axios from "axios";
 import { ExchangeIcon } from "@gardenfi/garden-book";
-import type { AssetResponseType, AssetType } from "../types/asset";
+import { defaultAsset, type AssetResponseType, type AssetType } from "../types/asset";
 
 export default function Swap(){
-    const [assets, setAssets] = useState<AssetType[]>([{
-        chain: "bitcoin",
-        chainLogo: "https://garden.imgix.net/token-images/bitcoin.svg",
-        htlc: null,
-        decimals: 8,
-        icon: "https://garden.imgix.net/token-images/bitcoin.svg",
-        id: "btc:btc",
-        price: "114895"
-    }]);
+    const [assets, setAssets] = useState<AssetType[]>([defaultAsset]);
     useEffect(
         ()=>{
             const fetchAndSetAssets = async ()=>{
@@ -49,9 +41,9 @@ export default function Swap(){
         <div className="w-1/3 flex flex-col items-center justify-start">
             <p className="self-start">Swap</p>
             <div className="rounded-xl w-4/5 h-[40dvh] flex items-center justify-center flex-col gap-2">
-                <AssetRow {...assets[0]} />
+                {assets ? <AssetRow {...assets[0]} /> : <AssetRow {...defaultAsset}/>}
                 <ExchangeIcon className="pointer-events-none bg-white rounded-full w-12 aspect-square" />
-                <AssetRow {...assets[1]} />
+                {assets ? <AssetRow {...assets[1]} /> : <AssetRow {...defaultAsset}/>}
                 <button className="border-2 rounded-2xl p-2">Place order</button>
             </div>
 

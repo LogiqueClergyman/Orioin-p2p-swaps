@@ -6,7 +6,7 @@ export default function AssetRow(asset: AssetType){
         <div className="w-full h-fit">
             <div className="flex items-center justify-end self-end gap-1 mx-2">
                 <p className="text-xs text-gray-400">LTP: </p>
-                <p className="text-sm text-black">${asset.price}</p>
+                <p className="text-sm text-black">${asset?.price}</p>
             </div>
             <div className="flex items-center justify-between p-2 w-full">
                 <i>{parseAssetName(asset?.id??":")}</i>

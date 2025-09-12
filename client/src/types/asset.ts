@@ -17,3 +17,13 @@ export type AssetResponseType = {
   icon: string;
   assets: AssetType[];
 };
+
+export const defaultAsset = {
+  chain: "bitcoin",
+  chainLogo: "https://garden.imgix.net/token-images/bitcoin.svg",
+  htlc: null,
+  decimals: 8,
+  icon: "https://garden.imgix.net/token-images/bitcoin.svg",
+  id: "btc:btc",
+  price: "114895",
+};
