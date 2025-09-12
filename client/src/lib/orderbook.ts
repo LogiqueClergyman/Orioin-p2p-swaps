@@ -1,4 +1,5 @@
 import { PubSubService } from "./pubsub";
+import { ipnsService } from "./ipns-service";
 import {
   type Order,
   type Swap,
@@ -94,25 +95,95 @@ export class OrderbookService {
   // Initialize the service and subscribe to topics
   async initialize(): Promise<void> {
     try {
-      // Subscribe to all relevant topics
+      // Subscribe to all relevant topics including create_order for triggering IPNS fetch
       await this.pubsub.subscribe(TOPICS.GARDEN_CREATE_ORDER);
       await this.pubsub.subscribe(TOPICS.MATCH_REQUEST);
       await this.pubsub.subscribe(TOPICS.GARDEN_ORDER_MATCHED);
       await this.pubsub.subscribe(TOPICS.DESTINATION_SWAP_INIT);
       await this.pubsub.subscribe(TOPICS.DESTINATION_REDEEM);
 
-      console.log("Orderbook service initialized");
+      // Listen for IPNS updates
+      window.addEventListener(
+        "ipns-orders-update",
+        this.handleIPNSOrdersUpdate.bind(this)
+      );
+
+      // Initial IPNS fetch
+      ipnsService.fetchOrders().catch(console.error);
+
+      console.log(
+        "Orderbook service initialized with event-triggered IPNS fetching"
+      );
     } catch (error) {
       console.error("Failed to initialize orderbook service:", error);
       throw error;
     }
   }
 
+  // Handle IPNS orders update
+  private handleIPNSOrdersUpdate(event: CustomEvent): void {
+    const { orders } = event.detail;
+    console.log(`📥 Received ${orders.length} orders from IPNS`);
+
+    // Clear existing open orders
+    this.openOrders.clear();
+
+    // Process each order from IPNS
+    orders.forEach((rawSwapData: any) => {
+      this.processIPNSOrder(rawSwapData);
+    });
+
+    console.log(`✅ Updated open orders: ${this.openOrders.size} orders`);
+  }
+
+  // Process individual order from IPNS
+  private processIPNSOrder(rawSwapData: any): void {
+    console.log(`📥 Processing IPNS order:`, rawSwapData);
+
+    const sourceSwap = rawSwapData.source_swap;
+    const destinationSwap = rawSwapData.destination_swap;
+
+    if (!sourceSwap || !destinationSwap) {
+      console.log(`⚠️ Invalid IPNS order - missing source or destination swap`);
+      return;
+    }
+
+    // Only store orders from other peers
+    if (sourceSwap.peer_id !== this.peerId) {
+      // Create a synthetic order from the swap data
+      const orderId = generateOrderId(); // Generate a new order ID for display
+      const openOrder: Order = {
+        id: orderId,
+        pair: `${sourceSwap.chain}/${destinationSwap.chain}`, // Create pair from chains
+        side: "buy", // Default to buy, could be determined from swap data
+        amount: parseFloat(sourceSwap.amount),
+        price:
+          parseFloat(destinationSwap.amount) / parseFloat(sourceSwap.amount),
+        status: "pending",
+        createdAt: new Date(sourceSwap.created_at).getTime(),
+        expiresAt:
+          new Date(sourceSwap.created_at).getTime() +
+          sourceSwap.timelock * 1000,
+        maker: sourceSwap.peer_id,
+        create_id: rawSwapData.create_id,
+        source_swap: sourceSwap,
+        destination_swap: destinationSwap,
+      };
+
+      this.openOrders.set(orderId, openOrder);
+      console.log(`✅ Added IPNS order to open orders: ${orderId}`);
+    } else {
+      console.log(`⏭️ Ignoring my own IPNS order`);
+    }
+  }
+
   // Set up message handlers
   private setupMessageHandlers(): void {
-    // Handle raw swap data from other peers
-    this.pubsub.onMessage<any>("raw_swap_data", (rawSwapData) => {
-      this.handleRawSwapData(rawSwapData);
+    // Handle create_order events to trigger IPNS fetch
+    this.pubsub.onMessage<any>("garden_create_order", (message) => {
+      console.log("📨 Received create_order event, triggering IPNS fetch");
+      // Trigger IPNS fetch when we receive a create_order event
+      ipnsService.fetchOrders().catch(console.error);
     });
 
     // Handle match requests
@@ -394,17 +465,23 @@ export class OrderbookService {
       throw new Error(`Order ${orderId} not found`);
     }
 
-    const request: MatchRequestMessage["request"] = {
-      orderId,
-      requester: this.peerId,
-      amount: order.amount, // Use the full order amount
-      maxPrice: order.side === "sell" ? order.price : undefined,
-      minPrice: order.side === "buy" ? order.price : undefined,
+    // Create the match request order with redeemer address
+    const matchRequestOrder = {
+      ...order,
+      // Add redeemer information to the order
+      redeemer: this.peerId,
+      redeemer_address: "0x1234567890123456789012345678901234567890", // Example redeemer address
+      match_requested_at: new Date().toISOString(),
+      match_request_id: generateOrderId(),
     };
 
-    await this.pubsub.publishMatchRequest(request, this.peerId);
+    // Broadcast the updated order to the match_request channel
+    await this.pubsub.publishRawSwapData(
+      matchRequestOrder,
+      TOPICS.MATCH_REQUEST
+    );
     console.log(
-      `Requested match for order: ${orderId} at quoted price: $${order.price}`
+      `📤 Broadcasted match request order: ${orderId} with redeemer: ${this.peerId}`
     );
   }
 
@@ -605,5 +682,23 @@ export class OrderbookService {
 
   getConnectedPeersCount(): number {
     return this.pubsub.getConnectedPeersCount();
+  }
+
+  // Stop the service
+  async stop(): Promise<void> {
+    // Remove event listener
+    window.removeEventListener(
+      "ipns-orders-update",
+      this.handleIPNSOrdersUpdate.bind(this)
+    );
+
+    // Unsubscribe from all topics
+    await this.pubsub.unsubscribe(TOPICS.GARDEN_CREATE_ORDER);
+    await this.pubsub.unsubscribe(TOPICS.MATCH_REQUEST);
+    await this.pubsub.unsubscribe(TOPICS.GARDEN_ORDER_MATCHED);
+    await this.pubsub.unsubscribe(TOPICS.DESTINATION_SWAP_INIT);
+    await this.pubsub.unsubscribe(TOPICS.DESTINATION_REDEEM);
+
+    console.log("Orderbook service stopped");
   }
 }

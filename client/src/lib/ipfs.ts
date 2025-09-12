@@ -1,4 +1,4 @@
-import { createHelia } from "helia";
+import { createHelia, type Helia } from "helia";
 import { gossipsub } from "@chainsafe/libp2p-gossipsub";
 import { yamux } from "@chainsafe/libp2p-yamux";
 import { noise } from "@chainsafe/libp2p-noise";
@@ -14,8 +14,7 @@ const BOOTSTRAP_NODES = [
 ];
 
 export class IPFSService {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  private helia: any = null;
+  private helia: Helia | null = null;
   private libp2p: Libp2p | null = null;
   private isConnected = false;
 
@@ -270,7 +269,7 @@ export class IPFSService {
     }
   }
 
-  getHelia(): unknown {
+  getHelia(): Helia | null {
     return this.helia;
   }
 

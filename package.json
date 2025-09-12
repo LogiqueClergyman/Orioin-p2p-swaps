@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "@helia/ipns": "^8.2.4"
+  }
+}
