@@ -36,7 +36,7 @@ export class IPFSService {
               // Always generate a completely unique ID
               const randomBytes = new Uint8Array(32);
               crypto.getRandomValues(randomBytes);
-              
+
               return randomBytes;
             },
           }),
@@ -61,7 +61,6 @@ export class IPFSService {
 
       // Set up connection event listeners
       this.libp2p.addEventListener("peer:connect", (event) => {
-
         let peerId = "unknown";
         if (event.detail) {
           peerId = event.detail.toString();
@@ -71,7 +70,6 @@ export class IPFSService {
       });
 
       this.libp2p.addEventListener("peer:disconnect", (event) => {
-
         let peerId = "unknown";
         if (event.detail) {
           peerId = event.detail.toString();
@@ -83,7 +81,6 @@ export class IPFSService {
 
       // Add peer discovery events
       this.libp2p.addEventListener("peer:discovery", (event) => {
-
         // Try to get peer ID from different possible structures
         let peerId = "unknown";
         if (event.detail) {
@@ -93,7 +90,6 @@ export class IPFSService {
             peerId = event.detail.toString();
           }
         }
-
 
         // Try to connect to discovered peers (but limit attempts to avoid spam)
         if (event.detail && event.detail.id) {
@@ -117,16 +113,12 @@ export class IPFSService {
         }
       });
 
-
       // Check peer status periodically
-      setTimeout(() => {
-      }, 5000);
+      setTimeout(() => {}, 5000);
 
       setTimeout(() => {
-
         // If still no peers, try to connect to some known peers
         if ((this.libp2p?.getPeers().length || 0) === 0) {
-          
           this.tryConnectToBootstrapNodes();
         } else {
           console.log("✅ Connected to IPFS network!");
@@ -152,7 +144,6 @@ export class IPFSService {
     }
 
     try {
-      
       // Parse the multiaddr to extract peer ID
       const { multiaddr: Multiaddr } = await import("@multiformats/multiaddr");
       const { peerIdFromString } = await import("@libp2p/peer-id");
@@ -166,7 +157,6 @@ export class IPFSService {
 
       const peerId = peerIdFromString(peerIdStr);
       await this.libp2p.dial(peerId);
-
     } catch (error) {
       console.error("❌ Failed to connect to node:", multiaddr, error);
       throw error;
@@ -185,7 +175,6 @@ export class IPFSService {
     // Try to connect to your custom nodes first
     for (const multiaddr of customNodes) {
       try {
-        
         // Parse the multiaddr to extract peer ID
         const { multiaddr: Multiaddr } = await import(
           "@multiformats/multiaddr"

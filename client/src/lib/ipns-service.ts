@@ -1,6 +1,5 @@
 import { ipfsService } from "./ipfs";
 import { CID } from "multiformats/cid";
-import { Key } from "interface-datastore";
 
 export interface IPNSOrder {
   cid: string;
@@ -210,7 +209,7 @@ export class IPNSService {
 
             // Handle MFS data - it might be a directory listing or file content
             // For now, let's try to extract order information from the MFS data
-            this.processMFSData(content);
+            await this.processMFSData(content);
           }
         } else {
           console.log("❌ NO CONTENT RECEIVED FROM IPFS");
@@ -237,32 +236,23 @@ export class IPNSService {
       // Use HTTP API to fetch content since CID parsing is problematic
       console.log("⏳ Fetching content via HTTP API...");
 
-      const response = await helia.datastore.get(new Key(cid));
+      // Use Helia's blockstore to get the content
+      console.log("⏳ Fetching content via Helia blockstore...");
 
-    //   const response = await fetch(
-    //     `http://10.67.22.68:5001/api/v0/cat?arg=${cid}&encoding=json`,
-    //     {
-    //       method: "POST",
-    //       headers: {
-    //         "Content-Type": "application/json",
-    //         Accept: "application/json",
-    //       },
-    //       mode: "cors",
-    //     }
-    //   );
+      // Parse the CID properly
+      const cidObj = CID.parse(cid);
+      console.log(`✅ CID PARSED: ${cidObj.toString()}`);
 
-      if (response) {
-        const content = response.toString();
-        console.log(
-          `✅ IPFS CONTENT FETCHED VIA HTTP: ${content.length} bytes`
-        );
-        console.log(`📄 RAW CONTENT:`, content);
-        return content;
-      } else {
-        throw new Error(
-          `HTTP API failed: ${response.status} ${response.statusText}`
-        );
-      }
+      // Get the block from Helia's blockstore
+      const block = await helia.blockstore.get(cidObj);
+      console.log(`📦 Block received: ${block.length} bytes`);
+
+      // Convert to string
+      const content = new TextDecoder().decode(block);
+      console.log(`✅ IPFS CONTENT FETCHED VIA HELIA: ${content.length} bytes`);
+      console.log(`📄 RAW CONTENT:`, content);
+
+      return content;
     } catch (error) {
       console.error(`❌ IPFS FETCH FAILED for ${cid}:`, error);
       return null;
@@ -284,21 +274,51 @@ export class IPNSService {
   }
 
   // Process MFS data
-  private processMFSData(content: string): void {
+  private async processMFSData(content: string): Promise<void> {
     console.log("🔄 ===== PROCESSING MFS DATA =====");
     console.log("📁 MFS Content Type:", typeof content);
     console.log("📁 MFS Content Length:", content.length);
 
-    // MFS data might be a directory listing or contain file references
-    // For now, let's emit empty orders and log the content for debugging
+    // The MFS data appears to be binary/encoded data
+    // Let's try to extract readable information from it
     console.log("🔍 MFS Data Structure:", content);
 
-    // TODO: Parse MFS data structure to extract order CIDs
-    // This might require understanding the specific MFS format used
-    // by your validator node
+    // Look for "orders.json" in the content - this suggests there's a file reference
+    if (content.includes("orders.json")) {
+      console.log("📄 Found orders.json reference in MFS data");
 
-    console.log("⚠️ MFS data processing not yet implemented");
-    console.log("🔄 Emitting empty orders update (MFS data needs parsing)");
+      // Try to fetch the orders.json file directly
+      // The CID might be embedded in the MFS data or we might need to construct it
+      try {
+        // For now, let's try a common approach - the orders.json might be at a predictable path
+        // or we might need to parse the MFS structure more carefully
+
+        // Let's try to fetch orders.json from the same directory
+        const ordersContent = await this.fetchIPFSContent(
+          "Qmd6hp592wk2mNpCQ9uSgdxJNemJJiSBowkdbfYQ6WzjV2/orders.json"
+        );
+
+        if (ordersContent) {
+          console.log("✅ Successfully fetched orders.json content");
+          // Try to parse as JSON
+          try {
+            const ordersData = JSON.parse(ordersContent);
+            console.log("📊 Orders data parsed:", ordersData);
+            this.emitOrdersUpdate(ordersData);
+            return;
+          } catch (parseError) {
+            console.log("❌ Failed to parse orders.json as JSON:", parseError);
+          }
+        }
+      } catch (fetchError) {
+        console.log("❌ Failed to fetch orders.json:", fetchError);
+      }
+    }
+
+    console.log(
+      "⚠️ MFS data processing - no orders.json found or failed to fetch"
+    );
+    console.log("🔄 Emitting empty orders update");
     this.emitOrdersUpdate([]);
   }
 
