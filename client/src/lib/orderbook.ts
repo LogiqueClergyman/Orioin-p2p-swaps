@@ -109,9 +109,17 @@ export class OrderbookService {
       );
 
       // Initial IPNS fetch after network connection delay
-      setTimeout(() => {
+      setTimeout(async () => {
         console.log("🔄 Starting initial IPNS fetch after network delay...");
-        ipnsService.fetchOrders().catch(console.error);
+        try {
+          const orders = await ipnsService.fetchOrders();
+          if (orders && orders.length > 0) {
+            console.log(`📥 Received ${orders.length} orders from IPNS`);
+            this.handleIPNSOrders(orders);
+          }
+        } catch (error) {
+          console.error("❌ Initial IPNS fetch failed:", error);
+        }
       }, 5000);
 
       console.log(
@@ -123,10 +131,16 @@ export class OrderbookService {
     }
   }
 
-  // Handle IPNS orders update
+  // Handle IPNS orders update (from events)
   private handleIPNSOrdersUpdate = (event: Event): void => {
     const { orders } = event.detail;
-    console.log(`📥 Received ${orders.length} orders from IPNS`);
+    console.log(`📥 Received ${orders.length} orders from IPNS event`);
+    this.handleIPNSOrders(orders);
+  };
+
+  // Handle IPNS orders (direct call)
+  private handleIPNSOrders(orders: any[]): void {
+    console.log(`📥 Processing ${orders.length} orders from IPNS`);
 
     // Clear existing open orders
     this.openOrders.clear();
@@ -137,7 +151,7 @@ export class OrderbookService {
     });
 
     console.log(`✅ Updated open orders: ${this.openOrders.size} orders`);
-  };
+  }
 
   // Process individual order from IPNS
   private processIPNSOrder(rawSwapData: any): void {
@@ -151,8 +165,9 @@ export class OrderbookService {
       return;
     }
 
-    // Only store orders from other peers
-    if (sourceSwap.peer_id !== this.peerId) {
+    // Store orders from IPNS (they have empty peer_id, so we'll show them all)
+    // Only filter out if peer_id is explicitly set and matches our own
+    if (!sourceSwap.peer_id || sourceSwap.peer_id !== this.peerId) {
       // Create a synthetic order from the swap data
       const orderId = generateOrderId(); // Generate a new order ID for display
       const openOrder: Order = {
@@ -162,7 +177,7 @@ export class OrderbookService {
         amount: parseFloat(sourceSwap.amount),
         price:
           parseFloat(destinationSwap.amount) / parseFloat(sourceSwap.amount),
-        status: "pending",
+        status: rawSwapData.status || "pending",
         createdAt: new Date(sourceSwap.created_at).getTime(),
         expiresAt:
           new Date(sourceSwap.created_at).getTime() +
@@ -183,10 +198,20 @@ export class OrderbookService {
   // Set up message handlers
   private setupMessageHandlers(): void {
     // Handle create_order events to trigger IPNS fetch
-    this.pubsub.onMessage<any>("garden_create_order", (message) => {
+    this.pubsub.onMessage<any>("garden_create_order", async (message) => {
       console.log("📨 Received create_order event, triggering IPNS fetch");
       // Trigger IPNS fetch when we receive a create_order event
-      ipnsService.fetchOrders().catch(console.error);
+      try {
+        const orders = await ipnsService.fetchOrders();
+        if (orders && orders.length > 0) {
+          console.log(
+            `📥 Received ${orders.length} orders from IPNS after create_order event`
+          );
+          this.handleIPNSOrders(orders);
+        }
+      } catch (error) {
+        console.error("❌ IPNS fetch after create_order failed:", error);
+      }
     });
 
     // Handle match requests
@@ -345,7 +370,7 @@ export class OrderbookService {
         amount: parseFloat(sourceSwap.amount),
         price:
           parseFloat(destinationSwap.amount) / parseFloat(sourceSwap.amount),
-        status: "pending",
+        status: rawSwapData.status || "pending",
         createdAt: new Date(sourceSwap.created_at).getTime(),
         expiresAt:
           new Date(sourceSwap.created_at).getTime() +
