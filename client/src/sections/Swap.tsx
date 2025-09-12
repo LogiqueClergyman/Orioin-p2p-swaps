@@ -68,7 +68,7 @@ export default function Swap(){
     };
     return (
         <div className="w-1/3 flex flex-col items-center justify-start">
-            <p className="self-start">Swap</p>
+            <p className="self-start text-[#EFEFEF]">SWAP</p>
             <div className="w-full h-[40dvh] flex items-center justify-center flex-col gap-2 border-[0.5px] rounded-xl p-2">
                 <div onClick={handleOpenFromModal} className="cursor-pointer w-full">
                     {fromAsset ? <AssetRow {...fromAsset} /> : <AssetRow {...defaultAsset}/>}
@@ -77,7 +77,7 @@ export default function Swap(){
                 <div onClick={handleOpenToModal} className="cursor-pointer w-full">
                     {toAsset ? <AssetRow {...toAsset} /> : <p>Select token asset</p>}
                 </div>
-                <button className="bg-pink-300 p-2 w-full rounded-md">Place order</button>
+                <button className="bg-[#7dd3ea] w-3/4 py-2 cut-btn">Place order</button>
             </div>
             
             <AssetModal

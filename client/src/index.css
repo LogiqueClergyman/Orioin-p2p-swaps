@@ -1,13 +1,62 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Black Crow";
+  src: url("./fonts/Black crow Medium.otf") format("opentype");
+  font-weight: 500;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: "Black Crow Regular";
+  src: url("./fonts/Black crow Medium.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+}
+
 button[data-testid="rk-connect-button"] {
-  background: #facc15 !important;
-  color: white !important;
-  font-weight: 600 !important;
-  border-radius: 0.75rem !important;
-  transition: all 0.3s ease !important;
+  background-color: #8ee3fb !important;
+  color: black !important;
+  font-family: "Black Crow", sans-serif !important;
+  border-radius: 0 !important;
+  border: none !important;
+  padding: 12px 24px !important;
+  font-weight: 500 !important;
+  font-size: 16px !important;
+  position: relative !important;
+  clip-path: polygon(
+    0 0%,
+    calc(100% - 15px) 0%,
+    100% 15px,
+    100% 100%,
+    15px 100%,
+    0% calc(100% - 15px)
+  ) !important;
+  transition: all 0.2s ease !important;
+}
+
+.cut-btn {
+  clip-path: polygon(
+    0 0%,
+    calc(100% - 15px) 0%,
+    100% 15px,
+    100% 100%,
+    15px 100%,
+    0% calc(100% - 15px)
+  ) !important;
+}
+
+button[data-testid="rk-connect-button"]:hover {
+  background-color: #7dd3ea !important;
+  transform: translateY(-1px) !important;
 }
 
 body {
   background-image: url("./assets/orion_bg.svg");
+  font-family: "Black Crow", sans-serif;
+}
+
+.font-black-crow-regular {
+  font-family: "Black Crow Regular", sans-serif;
+  font-weight: 400;
 }
