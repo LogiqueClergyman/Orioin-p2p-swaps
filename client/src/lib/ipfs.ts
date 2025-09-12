@@ -1,0 +1,208 @@
+import { createHelia } from "helia";
+import { gossipsub } from "@chainsafe/libp2p-gossipsub";
+import { yamux } from "@chainsafe/libp2p-yamux";
+// import { noise } from "@libp2p/noise";
+import { identify } from "@libp2p/identify";
+import { webSockets } from "@libp2p/websockets";
+import { bootstrap } from "@libp2p/bootstrap";
+import { createLibp2p, type Libp2p } from "libp2p";
+
+// Bootstrap nodes for IPFS network discovery
+const BOOTSTRAP_NODES = [
+  "/dnsaddr/bootstrap.libp2p.io/p2p/QmNnooDu7bfjPFoTZYxMNLWUQJyrVwtbZg5gBMjTezGAJN",
+  "/dnsaddr/bootstrap.libp2p.io/p2p/QmQCU2EcMqAqQPR2i9bChDtGNJchTbq5TbXJJ16u19uLTa",
+  "/dnsaddr/bootstrap.libp2p.io/p2p/QmbLHAnMoJPWSCR5Zhtx6BHJX9KiKNN6tpvbUcqanj75Nb",
+  "/dnsaddr/bootstrap.libp2p.io/p2p/QmcZf59bWwK5XFi76CZX8cbJ4BhTzzA3gU1ZjYZcYW3dwt",
+  "/dnsaddr/ipfs.io/p2p/QmNnooDu7bfjPFoTZYxMNLWUQJyrVwtbZg5gBMjTezGAJN",
+  "/dnsaddr/ipfs.io/p2p/QmQCU2EcMqAqQPR2i9bChDtGNJchTbq5TbXJJ16u19uLTa",
+  "/dnsaddr/ipfs.io/p2p/QmbLHAnMoJPWSCR5Zhtx6BHJX9KiKNN6tpvbUcqanj75Nb",
+  "/dnsaddr/ipfs.io/p2p/QmcZf59bWwK5XFi76CZX8cbJ4BhTzzA3gU1ZjYZcYW3dwt",
+];
+
+export class IPFSService {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private helia: any = null;
+  private libp2p: Libp2p | null = null;
+  private isConnected = false;
+
+  async initialize(): Promise<void> {
+    try {
+      // Create libp2p instance with gossipsub
+      this.libp2p = await createLibp2p({
+        transports: [webSockets()],
+        streamMuxers: [yamux()],
+        services: {
+          identify: identify(),
+          pubsub: gossipsub({
+            allowPublishToZeroTopicPeers: true,
+            fallbackToFloodsub: true,
+            floodPublish: true,
+            msgIdFn: () => {
+              return new Uint8Array(32);
+            },
+          }),
+        },
+        peerDiscovery: [
+          bootstrap({
+            list: BOOTSTRAP_NODES,
+          }),
+        ],
+        // Add some known public peers for testing
+        addresses: {
+          announce: [],
+          listen: [],
+          noAnnounce: [],
+        },
+      });
+
+      // Create Helia instance
+      this.helia = await createHelia({
+        libp2p: this.libp2p,
+      });
+
+      // Set up connection event listeners
+      this.libp2p.addEventListener("peer:connect", (event) => {
+        console.log("✅ Peer connect event:", event);
+        console.log("✅ Event detail:", event.detail);
+
+        let peerId = "unknown";
+        if (event.detail) {
+          peerId = event.detail.toString();
+        }
+
+        console.log("✅ Connected to peer:", peerId);
+        console.log("📊 Total peers:", this.libp2p?.getPeers().length);
+        this.isConnected = true;
+      });
+
+      this.libp2p.addEventListener("peer:disconnect", (event) => {
+        console.log("❌ Peer disconnect event:", event);
+        console.log("❌ Event detail:", event.detail);
+
+        let peerId = "unknown";
+        if (event.detail) {
+          peerId = event.detail.toString();
+        }
+
+        console.log("❌ Disconnected from peer:", peerId);
+        this.isConnected = (this.libp2p?.getPeers()?.length ?? 0) > 0;
+      });
+
+      // Add peer discovery events
+      this.libp2p.addEventListener("peer:discovery", (event) => {
+        console.log("🔍 Peer discovery event:", event);
+        console.log("🔍 Event detail:", event.detail);
+        console.log("🔍 Event detail type:", typeof event.detail);
+
+        // Try to get peer ID from different possible structures
+        let peerId = "unknown";
+        if (event.detail) {
+          if (event.detail.id) {
+            peerId = event.detail.id.toString();
+          } else {
+            peerId = event.detail.toString();
+          }
+        }
+        console.log("🔍 Discovered peer:", peerId);
+
+        // Try to connect to discovered peers (but limit attempts to avoid spam)
+        if (event.detail && event.detail.id) {
+          // Only try to dial if we don't already have many connections
+          const currentPeers = this.libp2p?.getPeers()?.length || 0;
+          if (currentPeers < 5) {
+            this.libp2p?.dial(event.detail.id).catch((error) => {
+              console.log("❌ Failed to dial peer:", peerId, error.message);
+            });
+          }
+        }
+      });
+
+      console.log("🚀 IPFS service initialized");
+      console.log("🆔 Your Peer ID:", this.libp2p.peerId.toString());
+      console.log("🌐 Bootstrap nodes:", BOOTSTRAP_NODES.length);
+
+      // Check peer status periodically
+      setTimeout(() => {
+        console.log("🔍 Initial peer check:");
+        console.log("📊 Connected peers:", this.libp2p?.getPeers().length);
+        console.log("📋 Peer list:", this.libp2p?.getPeers());
+      }, 5000);
+
+      setTimeout(() => {
+        console.log("🔍 10-second peer check:");
+        console.log("📊 Connected peers:", this.libp2p?.getPeers().length);
+        console.log("📋 Peer list:", this.libp2p?.getPeers());
+
+        // If still no peers, try to connect to some known peers
+        if ((this.libp2p?.getPeers().length || 0) === 0) {
+          console.log(
+            "🔄 No peers connected, trying to connect to bootstrap nodes..."
+          );
+          this.tryConnectToBootstrapNodes();
+        } else {
+          console.log("✅ Connected to IPFS network!");
+          console.log(
+            "💡 Note: You're connected to IPFS, but other users need to run this same app to see them"
+          );
+        }
+      }, 10000);
+    } catch (error) {
+      console.error("Failed to initialize IPFS service:", error);
+      throw error;
+    }
+  }
+
+  getLibp2p(): Libp2p | null {
+    return this.libp2p;
+  }
+
+  private async tryConnectToBootstrapNodes(): Promise<void> {
+    if (!this.libp2p) return;
+
+    // Try to connect to a few bootstrap nodes
+    const bootstrapPeers = [
+      "QmNnooDu7bfjPFoTZYxMNLWUQJyrVwtbZg5gBMjTezGAJN",
+      "QmQCU2EcMqAqQPR2i9bChDtGNJchTbq5TbXJJ16u19uLTa",
+    ];
+
+    for (const peerIdStr of bootstrapPeers) {
+      try {
+        // Import peerId from string
+        const { peerIdFromString } = await import("@libp2p/peer-id");
+        const peerId = peerIdFromString(peerIdStr);
+
+        console.log("🔄 Attempting to connect to bootstrap peer:", peerIdStr);
+        await this.libp2p.dial(peerId);
+        console.log("✅ Successfully connected to bootstrap peer:", peerIdStr);
+        break; // Stop after first successful connection
+      } catch (error) {
+        console.log(
+          "❌ Failed to connect to bootstrap peer:",
+          peerIdStr,
+          error
+        );
+      }
+    }
+  }
+
+  getHelia(): unknown {
+    return this.helia;
+  }
+
+  isServiceConnected(): boolean {
+    return this.isConnected && this.libp2p !== null;
+  }
+
+  async stop(): Promise<void> {
+    if (this.helia) {
+      await this.helia.stop();
+    }
+    if (this.libp2p) {
+      await this.libp2p.stop();
+    }
+    this.isConnected = false;
+  }
+}
+
+// Singleton instance
+export const ipfsService = new IPFSService();

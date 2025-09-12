@@ -1,35 +1,85 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from '/vite.svg'
-import './App.css'
+import { useOrderbook } from "./hooks/useOrderbook";
+import { ConnectionStatus } from "./components/ConnectionStatus";
+import { OrderForm } from "./components/OrderForm";
+import { OrderList } from "./components/OrderList";
+import { OpenOrdersList } from "./components/OpenOrdersList";
+import { SwapList } from "./components/SwapList";
 
 function App() {
-  const [count, setCount] = useState(0)
+  const {
+    isConnected,
+    peerId,
+    connectedPeers,
+    orders,
+    openOrders,
+    swaps,
+    createOrder,
+    requestMatch,
+    redeemSwap,
+    isLoading,
+    error,
+  } = useOrderbook();
 
   return (
-    <>
-      <div>
-        <a href="https://vite.dev" target="_blank">
-          <img src={viteLogo} className="logo" alt="Vite logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
+    <div className="min-h-screen bg-gray-100">
+      <div className="container mx-auto px-4 py-8">
+        <header className="mb-8">
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">
+            P2P Orderbook on IPFS
+          </h1>
+          <p className="text-gray-600">
+            Decentralized trading powered by Helia and libp2p
+          </p>
+        </header>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Left Column - Order Creation */}
+          <div className="lg:col-span-1">
+            <ConnectionStatus
+              isConnected={isConnected}
+              peerId={peerId}
+              connectedPeers={connectedPeers}
+              isLoading={isLoading}
+              error={error}
+            />
+
+            <div className="mt-6">
+              <OrderForm
+                onCreateOrder={async (pair, side, amount, price, expiresIn) => {
+                  await createOrder(pair, side, amount, price, expiresIn);
+                }}
+                isLoading={isLoading}
+              />
+            </div>
+          </div>
+
+          {/* Right Column - Orders and Swaps */}
+          <div className="lg:col-span-2 space-y-6">
+            <OrderList orders={orders} />
+            <OpenOrdersList
+              openOrders={openOrders}
+              onRequestMatch={requestMatch}
+              isLoading={isLoading}
+            />
+            <SwapList swaps={swaps} onRedeemSwap={redeemSwap} />
+          </div>
+        </div>
+
+        {/* Footer */}
+        <footer className="mt-12 text-center text-gray-500 text-sm">
+          <p>
+            Built with React, Helia, and libp2p •
+            <a
+              href="https://github.com/your-repo"
+              className="ml-1 text-blue-600 hover:text-blue-800"
+            >
+              View on GitHub
+            </a>
+          </p>
+        </footer>
       </div>
-      <h1>Vite + React</h1>
-      <div className="card">
-        <button onClick={() => setCount((count) => count + 1)}>
-          count is {count}
-        </button>
-        <p>
-          Edit <code>src/App.tsx</code> and save to test HMR
-        </p>
-      </div>
-      <p className="read-the-docs">
-        Click on the Vite and React logos to learn more
-      </p>
-    </>
-  )
+    </div>
+  );
 }
 
-export default App
+export default App;
