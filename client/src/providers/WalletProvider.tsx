@@ -5,7 +5,7 @@ import { sepolia, arbitrumSepolia } from "wagmi/chains";
 import { QueryClientProvider, QueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
-const config = getDefaultConfig({
+export const config = getDefaultConfig({
   appName: "Orion P2P Swaps",
   projectId: import.meta.env.VITE_PUBLIC_WALLET_CONNECT_ID || "demo-project-id", // Fallback for development
   chains: [sepolia, arbitrumSepolia],

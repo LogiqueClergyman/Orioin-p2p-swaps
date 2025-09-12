@@ -10,7 +10,10 @@ import {
   type AssetType,
   type SwapParams,
 } from "../types/asset";
-import { useAccount, useConnect } from "wagmi";
+import { useAccount, useConnect, useWriteContract } from "wagmi";
+import { HTLC_ABI } from "../types/htlc";
+import { waitForTransactionReceipt } from "wagmi/actions";
+import { config } from "../providers/WalletProvider";
 
 export default function Swap() {
   const { isConnected } = useAccount();
@@ -49,6 +52,8 @@ export default function Swap() {
     };
     fetchAndSetAssets();
   }, []);
+
+  const { writeContractAsync } = useWriteContract();
 
   // Log assets when they're actually updated
   useEffect(() => {
@@ -94,6 +99,19 @@ export default function Swap() {
       // Try to connect with the first available connector (usually MetaMask)
       connect({ connector: connectors[0] });
     }
+  };
+
+  const initiate = async () => {
+    try {
+      const tx = await writeContractAsync({
+        abi: HTLC_ABI,
+        functionName: "initiate",
+        address: "0x123",
+        chainId: 123,
+        args: ["0x123", 123, 100, "0x123"],
+      });
+      await waitForTransactionReceipt(config, { hash: tx });
+    } catch (error) {}
   };
   return (
     <div className="w-1/3 flex flex-col items-center justify-start swap-container">
