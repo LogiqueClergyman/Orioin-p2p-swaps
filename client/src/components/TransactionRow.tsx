@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { AssetType, SwapOrder } from "../types/asset";
+import type { AssetType, SwapOrder } from "../types/primitives";
 import { formatTimeAgo, normalizeAmount, parseAddress } from "../utils/helpers";
 
 interface TransactionRowProps {

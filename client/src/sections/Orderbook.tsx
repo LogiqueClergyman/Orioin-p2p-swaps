@@ -6,7 +6,7 @@ import {
   type AssetResponseType,
   type AssetType,
   type SwapOrder,
-} from "../types/asset";
+} from "../types/primitives";
 import axios from "axios";
 import { ASSETS_URL } from "../utils/api";
 import { useAccount } from "wagmi";

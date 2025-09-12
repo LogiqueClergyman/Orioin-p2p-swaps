@@ -9,7 +9,7 @@ import {
   type AssetResponseType,
   type AssetType,
   type SwapParams,
-} from "../types/asset";
+} from "../types/primitives";
 import { useAccount, useConnect, useWriteContract } from "wagmi";
 import { HTLC_ABI } from "../types/htlc";
 import { waitForTransactionReceipt } from "wagmi/actions";
@@ -120,6 +120,7 @@ export default function Swap() {
             const updatedAssets = assetResult.assets.map((asset) => ({
               ...asset,
               chainLogo: assetResult.icon,
+              chain: assetResult.chain,
             }));
             assets.push(...updatedAssets);
           }
