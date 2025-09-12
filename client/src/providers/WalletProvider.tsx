@@ -1,35 +1,32 @@
 import "@rainbow-me/rainbowkit/styles.css";
-import { getDefaultConfig } from "@rainbow-me/rainbowkit";
-import { anvil, arbitrumSepolia, sepolia } from "wagmi/chains";
-import { http } from "viem";
-import { cookieStorage, createStorage } from "wagmi";
-import React from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { WagmiProvider } from "wagmi";
-import { RainbowKitProvider } from "@rainbow-me/rainbowkit";
+import { getDefaultConfig, RainbowKitProvider } from "@rainbow-me/rainbowkit";
+import { http, WagmiProvider } from "wagmi";
+import { sepolia, arbitrumSepolia } from "wagmi/chains";
+import { QueryClientProvider, QueryClient } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 
-const queryClient = new QueryClient();
-const wagmiConfig = getDefaultConfig({
-  appName: "Orion swaps",
-  projectId: import.meta.env.VITE_PUBLIC_WALLET_CONNECT_ID || "MY APP ID",
-  chains: [sepolia,arbitrumSepolia],
+const config = getDefaultConfig({
+  appName: "Orion P2P Swaps",
+  projectId: import.meta.env.VITE_PUBLIC_WALLET_CONNECT_ID || "demo-project-id", // Fallback for development
+  chains: [sepolia, arbitrumSepolia],
   ssr: true,
   transports: {
     [sepolia.id]: http(),
-    [anvil.id]: http(),
+    [arbitrumSepolia.id]: http(),
   },
-  storage: createStorage({
-    storage: cookieStorage,
-  }),
 });
 
-export function Providers({ children }: { children: React.ReactNode }) {
+const queryClient = new QueryClient();
+
+interface ProvidersProps {
+  children: ReactNode;
+}
+
+export function Providers({ children }: ProvidersProps) {
   return (
-    <WagmiProvider config={wagmiConfig}>
+    <WagmiProvider config={config}>
       <QueryClientProvider client={queryClient}>
-        <RainbowKitProvider showRecentTransactions={true}>
-          {children}
-        </RainbowKitProvider>
+        <RainbowKitProvider>{children}</RainbowKitProvider>
       </QueryClientProvider>
     </WagmiProvider>
   );

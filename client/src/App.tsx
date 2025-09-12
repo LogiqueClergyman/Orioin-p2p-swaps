@@ -1,15 +1,14 @@
-import './App.css'
-import Hero from './sections/Hero'
-import Navbar from './sections/Navbar'
+import "./App.css";
+import Hero from "./sections/Hero";
+import Navbar from "./sections/Navbar";
 
 function App() {
-
   return (
     <>
-      <Navbar/>
-      <Hero/>
+      <Navbar />
+      <Hero />
     </>
-  )
+  );
 }
 
-export default App
+export default App;
