@@ -7,3 +7,7 @@ button[data-testid="rk-connect-button"] {
   border-radius: 0.75rem !important;
   transition: all 0.3s ease !important;
 }
+
+body {
+  background-image: url("./assets/orion_bg.svg");
+}

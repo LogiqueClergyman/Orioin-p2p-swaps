@@ -12,7 +12,9 @@ export default function AssetRow(asset: AssetType){
                 <p className="font-semibold">{parseAssetName(asset?.id??":")}</p>
                 <div className="w-12 flex items-center justify-center relative right-0">
                     <img className="w-6 h-6 rounded-full absolute z-10 -left-1 border-2 border-white shadow-sm" alt="asset" src={asset.icon}/>
-                    <img className="w-6 h-6 rounded-full" alt="chain" src={asset.chainLogo || "https://garden.imgix.net/token-images/bitcoin.svg"}/>
+                    <div className="bg-white w-6 h-6 rounded-full">
+                        <img className="w-6 h-6 rounded-full" alt="chain" src={asset.chainLogo || "https://garden.imgix.net/token-images/bitcoin.svg"}/>
+                    </div>
                 </div>
             </div>
         </div>

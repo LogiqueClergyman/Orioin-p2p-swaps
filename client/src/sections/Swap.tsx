@@ -9,7 +9,7 @@ import { defaultAsset, type AssetResponseType, type AssetType } from "../types/a
 export default function Swap(){
     const [assets, setAssets] = useState<AssetType[]>([defaultAsset]);
     const [fromAsset, setFromAsset] = useState<AssetType>(defaultAsset);
-    const [toAsset, setToAsset] = useState<AssetType>(defaultAsset);
+    const [toAsset, setToAsset] = useState<AssetType>();
     const [isFromModalOpen, setIsFromModalOpen] = useState(false);
     const [isToModalOpen, setIsToModalOpen] = useState(false);
     useEffect(
@@ -69,15 +69,15 @@ export default function Swap(){
     return (
         <div className="w-1/3 flex flex-col items-center justify-start">
             <p className="self-start">Swap</p>
-            <div className="rounded-xl w-4/5 h-[40dvh] flex items-center justify-center flex-col gap-2">
+            <div className="w-full h-[40dvh] flex items-center justify-center flex-col gap-2 border-[0.5px] rounded-xl p-2">
                 <div onClick={handleOpenFromModal} className="cursor-pointer w-full">
-                    {assets ? <AssetRow {...fromAsset} /> : <AssetRow {...defaultAsset}/>}
+                    {fromAsset ? <AssetRow {...fromAsset} /> : <AssetRow {...defaultAsset}/>}
                 </div>
                 <ExchangeIcon className="pointer-events-none bg-white rounded-full w-12 aspect-square" />
                 <div onClick={handleOpenToModal} className="cursor-pointer w-full">
-                    {assets ? <AssetRow {...toAsset} /> : <AssetRow {...defaultAsset}/>}
+                    {toAsset ? <AssetRow {...toAsset} /> : <p>Select token asset</p>}
                 </div>
-                <button className="border-[1px] rounded-xl p-2 w-full">Place order</button>
+                <button className="bg-pink-300 p-2 w-full rounded-md">Place order</button>
             </div>
             
             <AssetModal
@@ -90,7 +90,7 @@ export default function Swap(){
             <AssetModal
                 isOpen={isToModalOpen}
                 onClose={handleCloseToModal}
-                assets={assets}
+                assets={assets.filter(asset => asset.id !== fromAsset.id)}
                 onSelectAsset={handleToAssetSelect}
             />
 

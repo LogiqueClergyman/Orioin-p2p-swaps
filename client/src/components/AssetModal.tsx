@@ -45,7 +45,7 @@ export default function AssetModal({ isOpen, onClose, assets, onSelectAsset }: A
                       src={asset.icon}
                     />
                     <img 
-                      className="w-4 h-4 rounded-full absolute -bottom-1 -right-1 border-2 border-white" 
+                      className="w-4 h-4 rounded-full absolute -bottom-1 -right-1 border-2 border-white bg-white" 
                       alt="chain" 
                       src={asset.chainLogo || "https://garden.imgix.net/token-images/bitcoin.svg"}
                     />
