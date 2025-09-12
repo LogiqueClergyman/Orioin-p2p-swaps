@@ -1,7 +1,30 @@
-import type { SwapOrder } from "../types/asset";
+import { useEffect, useState } from "react";
+import type { AssetType, SwapOrder } from "../types/asset";
 import { formatTimeAgo, normalizeAmount, parseAddress } from "../utils/helpers";
 
-export default function TransactionRow(tx: SwapOrder) {
+interface TransactionRowProps {
+  tx: SwapOrder;
+  assets: AssetType[];
+}
+
+export default function TransactionRow({ tx, assets }: TransactionRowProps) {
+  const [sourcePrice, setSourcePrice] = useState<number>(0);
+  const [destPrice, setDestPrice] = useState<number>(0);
+
+  useEffect(() => {
+    setSourcePrice(
+      parseInt(
+        assets.find((asset) => asset.id === tx.source_swap.asset_id)?.price ??
+          "0"
+      )
+    );
+    setDestPrice(
+      parseInt(
+        assets.find((asset) => asset.id === tx.destination_swap.asset_id)
+          ?.price ?? "0"
+      )
+    );
+  }, [tx.source_swap.asset_id, tx.destination_swap.asset_id, assets]);
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "active":
@@ -48,8 +71,13 @@ export default function TransactionRow(tx: SwapOrder) {
           normalizeAmount(
             tx.destination_swap.amount,
             tx.destination_swap?.decimals ?? 8
-          ) -
-          normalizeAmount(tx.source_swap.amount, tx.source_swap?.decimals ?? 8)
+          ) *
+            BigInt(sourcePrice) -
+          normalizeAmount(
+            tx.source_swap.amount,
+            tx.source_swap?.decimals ?? 8
+          ) *
+            BigInt(destPrice)
         ).toString()}
       </td>
       <td className="px-4 py-3">

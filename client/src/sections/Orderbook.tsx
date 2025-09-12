@@ -1,92 +1,59 @@
 import { useEffect, useState } from "react";
 import TransactionRow from "../components/TransactionRow";
 import { IPNSService } from "../lib/ipns-service";
-import type { SwapOrder } from "../types/asset";
-
-const dummy_txs = [
-  {
-    createdAt: "2024-01-15T09:10:00Z",
-    fromAddress: "0x742d35Cc6634C0532925a3b8D4C9db96C4b4d8b6",
-    toAddress: "0x8ba1f109551bD432803012645Hac136c9e4d3b2e",
-    fromToken: "BTC",
-    toToken: "ETH",
-    fees: "$23.23",
-    status: "Pending" as const,
-  },
-  {
-    createdAt: "2024-01-15T09:04:00Z",
-    fromAddress: "0x8ba1f109551bD432803012645Hac136c9e4d3b2e",
-    toAddress: "0x1234567890abcdef1234567890abcdef12345678",
-    fromToken: "ETH",
-    toToken: "USDC",
-    fees: "$23.23",
-    status: "Completed" as const,
-  },
-  {
-    createdAt: "2024-01-15T08:58:00Z",
-    fromAddress: "0x1234567890abcdef1234567890abcdef12345678",
-    toAddress: "0xabcdef1234567890abcdef1234567890abcdef12",
-    fromToken: "USDC",
-    toToken: "BTC",
-    fees: "$23.23",
-    status: "Pending" as const,
-  },
-  {
-    createdAt: "2024-01-15T08:18:00Z",
-    fromAddress: "0xabcdef1234567890abcdef1234567890abcdef12",
-    toAddress: "0x9876543210fedcba9876543210fedcba98765432",
-    fromToken: "BTC",
-    toToken: "USDT",
-    fees: "$23.23",
-    status: "Not inited" as const,
-  },
-  {
-    createdAt: "2024-01-15T07:04:00Z",
-    fromAddress: "0x9876543210fedcba9876543210fedcba98765432",
-    toAddress: "0x1234567890abcdef1234567890abcdef12345678",
-    fromToken: "ETH",
-    toToken: "BTC",
-    fees: "$23.23",
-    status: "Not inited" as const,
-  },
-  {
-    createdAt: "2024-01-15T06:04:00Z",
-    fromAddress: "0x1234567890abcdef1234567890abcdef12345678",
-    toAddress: "0xabcdef1234567890abcdef1234567890abcdef12",
-    fromToken: "USDC",
-    toToken: "BTC",
-    fees: "$23.23",
-    status: "Pending" as const,
-  },
-  {
-    createdAt: "2024-01-15T04:04:00Z",
-    fromAddress: "0xabcdef1234567890abcdef1234567890abcdef12",
-    toAddress: "0x9876543210fedcba9876543210fedcba98765432",
-    fromToken: "BTC",
-    toToken: "USDT",
-    fees: "$23.23",
-    status: "Completed" as const,
-  },
-  {
-    createdAt: "2024-01-15T01:04:00Z",
-    fromAddress: "0x9876543210fedcba9876543210fedcba98765432",
-    toAddress: "0x1234567890abcdef1234567890abcdef12345678",
-    fromToken: "ETH",
-    toToken: "BTC",
-    fees: "$23.23",
-    status: "Not inited" as const,
-  },
-];
+import {
+  defaultAsset,
+  type AssetResponseType,
+  type AssetType,
+  type SwapOrder,
+} from "../types/asset";
+import axios from "axios";
+import { ASSETS_URL } from "../utils/api";
 
 export default function Orderbook() {
   const ipns = new IPNSService();
   const [orders, setOrders] = useState<SwapOrder[]>([]);
+  const [assets, setAssets] = useState<AssetType[]>([defaultAsset]);
+
   useEffect(() => {
     const getOrders = async () => {
       const res: SwapOrder[] = await ipns.fetchOrders();
       setOrders(res);
+      console.log(res);
     };
+
+    const fetchAndSetAssets = async () => {
+      try {
+        const result = (await axios.get(ASSETS_URL)).data;
+        if (result) {
+          const assetsResult: AssetResponseType[] = result.result;
+          const assets = [];
+          for (const assetResult of assetsResult) {
+            const updatedAssets = assetResult.assets.map((asset) => ({
+              ...asset,
+              chainLogo: assetResult.icon,
+            }));
+            assets.push(...updatedAssets);
+          }
+          setAssets(assets);
+        }
+      } catch (error) {
+        console.error("error", error);
+      }
+    };
+
+    // Initial fetch
+    fetchAndSetAssets();
     getOrders();
+
+    // Set up interval to fetch every 5 seconds
+    const interval = setInterval(() => {
+      fetchAndSetAssets();
+      getOrders();
+    }, 5000);
+
+    // Cleanup interval on component unmount
+    return () => clearInterval(interval);
   }, []);
   const [showOpenOrders, setShowOpenOrders] = useState(true);
   return (
@@ -137,7 +104,7 @@ export default function Orderbook() {
           </thead>
           <tbody className="bg-[#0a0a0a] overflow-y-auto">
             {orders.map((tx, index) => (
-              <TransactionRow key={index} {...tx} />
+              <TransactionRow key={index} tx={tx} assets={assets} />
             ))}
           </tbody>
         </table>

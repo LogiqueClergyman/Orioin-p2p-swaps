@@ -38,7 +38,7 @@ export type OrderStatus = "Not inited" | "Pending" | "Completed";
 export type SwapStatus = "active" | "completed" | "cancelled" | "expired";
 
 export type SwapSide = {
-  decimals: string;
+  decimals: number;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
