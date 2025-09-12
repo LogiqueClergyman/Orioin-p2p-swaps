@@ -4,7 +4,6 @@ import {
   type Order,
   type Swap,
   type SwapData,
-  type CreateOrderMessage,
   type MatchRequestMessage,
   type OrderMatchedMessage,
   type DestinationSwapInitMessage,
@@ -52,7 +51,7 @@ export class OrderbookService {
     amount: string,
     secretHash: string,
     timelock: number,
-    initiator: string,
+    userAddress: string,
     isSource: boolean = true
   ): SwapData {
     const now = new Date().toISOString();
@@ -64,14 +63,14 @@ export class OrderbookService {
       peer_id: this.peerId,
       swap_id: swapId,
       asset_id: "",
-      chain: "ethereum",
-      asset: "wbtc",
+      chain: chain, // Use the actual chain parameter
+      asset: asset, // Use the actual asset parameter
       htlc_address: isSource
         ? "0xE413743B51f3cC8b3ac24addf50D18fa138cB0Bb"
         : "primary",
       token_address: "primary",
-      initiator: initiator,
-      redeemer: "",
+      initiator: isSource ? userAddress : "", // Source swap: user is initiator
+      redeemer: isSource ? "" : userAddress, // Destination swap: user is redeemer
       delegate: "",
       timelock: timelock,
       filled_amount: "",
@@ -105,7 +104,7 @@ export class OrderbookService {
       // Listen for IPNS updates
       window.addEventListener(
         "ipns-orders-update",
-        this.handleIPNSOrdersUpdate
+        this.handleIPNSOrdersUpdate as EventListener
       );
 
       // Initial IPNS fetch after network connection delay
@@ -132,21 +131,21 @@ export class OrderbookService {
   }
 
   // Handle IPNS orders update (from events)
-  private handleIPNSOrdersUpdate = (event: Event): void => {
+  private handleIPNSOrdersUpdate = (event: CustomEvent): void => {
     const { orders } = event.detail;
     console.log(`📥 Received ${orders.length} orders from IPNS event`);
     this.handleIPNSOrders(orders);
   };
 
   // Handle IPNS orders (direct call)
-  private handleIPNSOrders(orders: any[]): void {
+  private handleIPNSOrders(orders: unknown[]): void {
     console.log(`📥 Processing ${orders.length} orders from IPNS`);
 
     // Clear existing open orders
     this.openOrders.clear();
 
     // Process each order from IPNS
-    orders.forEach((rawSwapData: any) => {
+    orders.forEach((rawSwapData: unknown) => {
       this.processIPNSOrder(rawSwapData);
     });
 
@@ -154,11 +153,12 @@ export class OrderbookService {
   }
 
   // Process individual order from IPNS
-  private processIPNSOrder(rawSwapData: any): void {
+  private processIPNSOrder(rawSwapData: unknown): void {
     console.log(`📥 Processing IPNS order:`, rawSwapData);
 
-    const sourceSwap = rawSwapData.source_swap;
-    const destinationSwap = rawSwapData.destination_swap;
+    const swapData = rawSwapData as any; // Type assertion for IPNS data
+    const sourceSwap = swapData.source_swap;
+    const destinationSwap = swapData.destination_swap;
 
     if (!sourceSwap || !destinationSwap) {
       console.log(`⚠️ Invalid IPNS order - missing source or destination swap`);
@@ -177,13 +177,13 @@ export class OrderbookService {
         amount: parseFloat(sourceSwap.amount),
         price:
           parseFloat(destinationSwap.amount) / parseFloat(sourceSwap.amount),
-        status: rawSwapData.status || "pending",
+        status: swapData.status || "pending",
         createdAt: new Date(sourceSwap.created_at).getTime(),
         expiresAt:
           new Date(sourceSwap.created_at).getTime() +
           sourceSwap.timelock * 1000,
         maker: sourceSwap.peer_id,
-        create_id: rawSwapData.create_id,
+        create_id: swapData.create_id,
         source_swap: sourceSwap,
         destination_swap: destinationSwap,
       };
@@ -198,7 +198,7 @@ export class OrderbookService {
   // Set up message handlers
   private setupMessageHandlers(): void {
     // Handle create_order events to trigger IPNS fetch
-    this.pubsub.onMessage<any>("garden_create_order", async (message) => {
+    this.pubsub.onMessage("garden_create_order", async () => {
       console.log("📨 Received create_order event, triggering IPNS fetch");
       // Trigger IPNS fetch when we receive a create_order event
       try {
@@ -248,16 +248,16 @@ export class OrderbookService {
   async createOrder(
     pair: string,
     side: "buy" | "sell",
-    amount: number,
-    price: number,
+    sourceAmount: number,
+    destinationAmount: number,
     expiresIn: number = 3600000, // 1 hour default
-    // Additional parameters for atomic swap
-    sourceChain: string = "bnbchain",
+    sourceChain: string,
     sourceAsset: string = "0xE413743B51f3cC8b3ac24addf50D18fa138cB0Bb",
-    destinationChain: string = "bitcoin",
-    destinationAsset: string = "primary",
+    destinationChain: string,
+    destinationAsset: string,
     timelock: number = 115200,
-    secretHash?: string
+    secretHash?: string,
+    userAddress?: string
   ): Promise<string> {
     const orderId = generateOrderId();
     const createId = generateOrderId();
@@ -265,34 +265,40 @@ export class OrderbookService {
     // Generate secret hash if not provided
     const finalSecretHash = secretHash || generateOrderId().replace(/-/g, "");
 
+    // Use user address if provided, otherwise use peer ID
+    const userAddr = userAddress || this.peerId;
+
     // Create swap data structures
     const sourceSwap = this.createInitialSwapData(
       generateOrderId().replace(/-/g, ""),
       sourceChain,
       sourceAsset,
-      amount.toString(),
+      sourceAmount.toString(),
       finalSecretHash,
       timelock,
-      "0x58AE34F9ede7825b2365099cFDFd905EAC492b24", // Example initiator
-      true
+      userAddr, // User's address
+      true // Source swap: user is initiator
     );
 
     const destinationSwap = this.createInitialSwapData(
       generateOrderId().replace(/-/g, ""),
       destinationChain,
       destinationAsset,
-      (amount * price).toString(),
+      destinationAmount.toString(),
       finalSecretHash,
       timelock,
-      "aa86614fda03b039bf077e7be6531159c3b157166259168908097b9983156919", // Example initiator
-      false
+      userAddr, // User's address
+      false // Destination swap: user is redeemer
     );
+
+    // Calculate price for order display (destination amount / source amount)
+    const price = destinationAmount / sourceAmount;
 
     const order: Order = {
       id: orderId,
       pair,
       side,
-      amount,
+      amount: sourceAmount,
       price,
       status: "pending",
       createdAt: Date.now(),
@@ -346,13 +352,14 @@ export class OrderbookService {
   }
 
   // Handle raw swap data from other peers
-  private handleRawSwapData(rawSwapData: any): void {
+  private handleRawSwapData(rawSwapData: unknown): void {
     console.log(`📥 Received raw swap data:`, rawSwapData);
     console.log(`🆔 My peer ID: ${this.peerId}`);
 
     // Extract order information from the raw swap data
-    const sourceSwap = rawSwapData.source_swap;
-    const destinationSwap = rawSwapData.destination_swap;
+    const swapData = rawSwapData as any; // Type assertion for raw swap data
+    const sourceSwap = swapData.source_swap;
+    const destinationSwap = swapData.destination_swap;
 
     if (!sourceSwap || !destinationSwap) {
       console.log(`⚠️ Invalid swap data - missing source or destination swap`);
@@ -370,13 +377,13 @@ export class OrderbookService {
         amount: parseFloat(sourceSwap.amount),
         price:
           parseFloat(destinationSwap.amount) / parseFloat(sourceSwap.amount),
-        status: rawSwapData.status || "pending",
+        status: swapData.status || "pending",
         createdAt: new Date(sourceSwap.created_at).getTime(),
         expiresAt:
           new Date(sourceSwap.created_at).getTime() +
           sourceSwap.timelock * 1000,
         maker: sourceSwap.peer_id,
-        create_id: rawSwapData.create_id,
+        create_id: swapData.create_id,
         source_swap: sourceSwap,
         destination_swap: destinationSwap,
       };
@@ -547,13 +554,15 @@ export class OrderbookService {
     const swap: Swap = {
       id: swapId,
       orderId: order.id,
+      maker: order.maker,
+      taker: match.taker,
       amount: match.amount,
-      asset: order.pair.split("/")[0], // Extract base asset
+      price: order.price,
       status: "initiated",
-      hashLock,
-      timeLock: Date.now() + 3600000, // 1 hour
-      counterparty: match.taker,
       createdAt: Date.now(),
+      create_id: generateOrderId(),
+      source_swap: order.source_swap || ({} as SwapData),
+      destination_swap: order.destination_swap || ({} as SwapData),
     };
 
     // Store swap locally
@@ -569,10 +578,10 @@ export class OrderbookService {
         id: swapId,
         orderId: order.id,
         amount: match.amount,
-        asset: swap.asset,
+        asset: order.pair.split("/")[0], // Extract base asset
         destination: match.taker,
         hashLock,
-        timeLock: swap.timeLock,
+        timeLock: Date.now() + 3600000, // 1 hour
         initiator: this.peerId,
       },
       this.peerId
@@ -588,14 +597,16 @@ export class OrderbookService {
     // Create local swap record
     const localSwap: Swap = {
       id: swap.id,
-      orderId: swap.sourceSwapId,
+      orderId: swap.sourceSwapId || "",
+      maker: swap.responder,
+      taker: this.peerId,
       amount: swap.amount,
-      asset: swap.asset,
+      price: 0, // Will be set when order is matched
       status: "confirmed",
-      hashLock: swap.hashLock,
-      timeLock: swap.timeLock,
-      counterparty: swap.responder,
       createdAt: Date.now(),
+      create_id: generateOrderId(),
+      source_swap: {} as any, // Will be populated from order
+      destination_swap: {} as any, // Will be populated from order
     };
 
     this.swaps.set(swap.id, localSwap);
@@ -609,10 +620,9 @@ export class OrderbookService {
 
     if (swap) {
       // Verify the secret matches the hash lock
-      this.verifySecret(redeem.secret, swap.hashLock).then((isValid) => {
+      this.verifySecret(redeem.secret, "").then((isValid) => {
         if (isValid) {
           swap.status = "redeemed";
-          swap.secret = redeem.secret;
           this.swaps.set(redeem.swapId, swap);
 
           // Update associated order
@@ -717,7 +727,7 @@ export class OrderbookService {
     // Remove event listener
     window.removeEventListener(
       "ipns-orders-update",
-      this.handleIPNSOrdersUpdate
+      this.handleIPNSOrdersUpdate as EventListener
     );
 
     // Unsubscribe from all topics

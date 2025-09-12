@@ -24,9 +24,16 @@ export interface UseOrderbookReturn {
   createOrder: (
     pair: string,
     side: "buy" | "sell",
-    amount: number,
-    price: number,
-    expiresIn?: number
+    sourceAmount: number,
+    destinationAmount: number,
+    expiresIn?: number,
+    sourceChain?: string,
+    sourceAsset?: string,
+    destinationChain?: string,
+    destinationAsset?: string,
+    timelock?: number,
+    secretHash?: string,
+    userAddress?: string
   ) => Promise<string>;
   requestMatch: (orderId: string) => Promise<void>;
   redeemSwap: (swapId: string, secret: string) => Promise<void>;
@@ -111,9 +118,16 @@ export function useOrderbook(): UseOrderbookReturn {
     async (
       pair: string,
       side: "buy" | "sell",
-      amount: number,
-      price: number,
-      expiresIn: number = 3600000
+      sourceAmount: number,
+      destinationAmount: number,
+      expiresIn: number = 3600000,
+      sourceChain?: string,
+      sourceAsset?: string,
+      destinationChain?: string,
+      destinationAsset?: string,
+      timelock?: number,
+      secretHash?: string,
+      userAddress?: string
     ): Promise<string> => {
       if (!orderbookServiceRef.current) {
         throw new Error("Orderbook service not initialized");
@@ -123,9 +137,16 @@ export function useOrderbook(): UseOrderbookReturn {
         const orderId = await orderbookServiceRef.current.createOrder(
           pair,
           side,
-          amount,
-          price,
-          expiresIn
+          sourceAmount,
+          destinationAmount,
+          expiresIn,
+          sourceChain || "",
+          sourceAsset || "",
+          destinationChain || "",
+          destinationAsset || "",
+          timelock,
+          secretHash,
+          userAddress
         );
         updateData(); // Refresh data after creating order
         return orderId;

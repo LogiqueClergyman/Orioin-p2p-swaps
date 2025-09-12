@@ -15,6 +15,17 @@ import { HTLC_ABI } from "../types/htlc";
 import { waitForTransactionReceipt } from "wagmi/actions";
 import { config } from "../providers/WalletProvider";
 import { useBitcoinWallet } from "@gardenfi/wallet-connectors";
+import { useOrderbook } from "../hooks/useOrderbook";
+import {
+  generateSecret,
+  hashSecret,
+  storeSwapSecret,
+} from "../utils/swap-secrets";
+import {
+  getCurrentWalletChain,
+  isChainSupported,
+} from "../utils/chain-mapping";
+import { parseAssetName } from "../utils/helpers";
 
 const defaultToAsset = {
   chain: "arbitrum_sepolia",
@@ -30,9 +41,14 @@ const defaultToAsset = {
 };
 
 export default function Swap() {
-  const { isConnected } = useAccount();
+  const { isConnected, address, chainId } = useAccount();
   const { provider } = useBitcoinWallet();
   const { connect, connectors } = useConnect();
+  const {
+    createOrder,
+    isLoading: orderbookLoading,
+    error: orderbookError,
+  } = useOrderbook();
   const [assets, setAssets] = useState<AssetType[]>([defaultAsset]);
   const [fromSwap, setFromSwap] = useState<SwapParams>({
     asset: defaultAsset,
@@ -44,6 +60,7 @@ export default function Swap() {
   });
   const [isFromModalOpen, setIsFromModalOpen] = useState(false);
   const [isToModalOpen, setIsToModalOpen] = useState(false);
+  const [isCreatingOrder, setIsCreatingOrder] = useState(false);
   useEffect(() => {
     const fetchAndSetAssets = async () => {
       try {
@@ -109,10 +126,103 @@ export default function Swap() {
     setIsToModalOpen(false);
   };
 
-  const handleButtonClick = () => {
+  const handleButtonClick = async () => {
     if (!isConnected && connectors.length > 0) {
       // Try to connect with the first available connector (usually MetaMask)
       connect({ connector: connectors[0] });
+      return;
+    }
+
+    if (!isConnected || !address || !chainId) {
+      console.error("Wallet not connected or missing address/chainId");
+      return;
+    }
+
+    if (!isChainSupported(chainId)) {
+      console.error("Unsupported chain. Please switch to a supported network.");
+      return;
+    }
+
+    if (fromSwap.amount <= 0 || toSwap.amount <= 0) {
+      console.error("Invalid amounts for swap");
+      return;
+    }
+
+    if (fromSwap.asset.id === toSwap.asset.id) {
+      console.error("Cannot swap the same asset");
+      return;
+    }
+
+    try {
+      setIsCreatingOrder(true);
+
+      // Get current wallet chain information
+      const walletChain = getCurrentWalletChain(chainId);
+      if (!walletChain) {
+        throw new Error(
+          "Unsupported chain. Please switch to a supported network."
+        );
+      }
+
+      // Generate secret and hash for atomic swap
+      const secret = generateSecret();
+      const secretHash = await hashSecret(secret);
+
+      // Create order pair string using wallet's current chain as source
+      const pair = `${walletChain.chainName}/${toSwap.asset.chain}`;
+
+      // Generate create order ID
+      const createOrderId = generateSecret();
+
+      // Store secret locally for future use
+      storeSwapSecret(createOrderId, secret, secretHash);
+
+      // Use wallet's current chain and asset for source, user-selected asset for destination
+      const sourceChain = walletChain.chainName; // Already in correct format
+      const sourceAsset = parseAssetName(fromSwap.asset.id); // Asset selected by user for "You pay"
+      const destinationChain = toSwap.asset.chain; // Already in correct format
+      const destinationAsset = parseAssetName(toSwap.asset.id);
+
+      console.log("Creating order with parameters:", {
+        pair,
+        side: "buy", // Default to buy side
+        sourceAmount: fromSwap.amount,
+        destinationAmount: toSwap.amount,
+        sourceChain,
+        sourceAsset,
+        destinationChain,
+        destinationAsset,
+        secretHash,
+        createOrderId,
+        userAddress: address,
+        chainId: walletChain.chainId,
+      });
+
+      // Create the order using the orderbook service
+      const orderId = await createOrder(
+        pair,
+        "buy", // Default to buy side
+        fromSwap.amount, // Source amount
+        toSwap.amount, // Destination amount
+        3600000, // 1 hour expiration
+        sourceChain,
+        sourceAsset,
+        destinationChain,
+        destinationAsset,
+        115200, // Default timelock (32 hours)
+        secretHash,
+        address // User's wallet address
+      );
+
+      console.log(`✅ Order created successfully: ${orderId}`);
+
+      // Reset form after successful order creation
+      setFromSwap((prev) => ({ ...prev, amount: 0 }));
+      setToSwap((prev) => ({ ...prev, amount: 0 }));
+    } catch (error) {
+      console.error("Failed to create order:", error);
+    } finally {
+      setIsCreatingOrder(false);
     }
   };
 
@@ -151,17 +261,41 @@ export default function Swap() {
         )}
         <button
           className={`w-3/4 py-2 cut-path transition-all duration-200 ${
-            isConnected
+            isConnected &&
+            !isCreatingOrder &&
+            !orderbookLoading &&
+            isChainSupported(chainId || 0)
               ? "bg-[#7dd3ea] hover:bg-[#6bc5d8] cursor-pointer hover:transform hover:scale-105"
               : "bg-gray-600 cursor-not-allowed opacity-60 hover:opacity-60"
           }`}
-          disabled={!isConnected}
+          disabled={
+            !isConnected ||
+            isCreatingOrder ||
+            orderbookLoading ||
+            !isChainSupported(chainId || 0)
+          }
           onClick={handleButtonClick}
           title={
-            !isConnected ? "Please connect your wallet to place an order" : ""
+            !isConnected
+              ? "Please connect your wallet to place an order"
+              : !isChainSupported(chainId || 0)
+              ? "Please switch to a supported network"
+              : isCreatingOrder
+              ? "Creating order..."
+              : orderbookLoading
+              ? "Loading orderbook..."
+              : ""
           }
         >
-          {isConnected ? "Place order" : "Connect Wallet"}
+          {!isConnected
+            ? "Connect Wallet"
+            : !isChainSupported(chainId || 0)
+            ? "Unsupported Network"
+            : isCreatingOrder
+            ? "Creating Order..."
+            : orderbookLoading
+            ? "Loading..."
+            : "Place Order"}
         </button>
       </div>
 
