@@ -455,58 +455,14 @@ func (psm *PubSubManager) processSourceInitMessage(msg *shell.Message) {
 		return
 	}
 
-	log.Printf("📋 [SOURCE_INIT] Parsed message: CID=%s, TxHash=%s, BlockNumber=%s",
-		sourceInitMsg.CID, sourceInitMsg.TxHash, sourceInitMsg.BlockNumber)
+	log.Printf("📋 [SOURCE_INIT] Parsed message: OldCID=%s, CreateID=%s, TxHash=%s, BlockNumber=%s, SourceInitCID=%s",
+		sourceInitMsg.OldCID, sourceInitMsg.CreateID, sourceInitMsg.TxHash, sourceInitMsg.BlockNumber, sourceInitMsg.Source_Init_CID)
 
-	// Get the order from IPFS
-	log.Printf("🔍 [SOURCE_INIT] Retrieving order from IPFS: %s", sourceInitMsg.CID)
-	order, err := psm.ipfsClient.GetOrder(sourceInitMsg.CID)
-	if err != nil {
-		log.Printf("❌ [SOURCE_INIT] Failed to get order from IPFS: %v", err)
-		return
-	}
-
-	log.Printf("📄 [SOURCE_INIT] Retrieved order: CreateID=%s, Status=%s", order.CreateID, order.Status)
-
-	// Update source swap initiate fields
-	order.SourceSwap.InitiateTxHash = sourceInitMsg.TxHash
-	order.SourceSwap.InitiateBlockNumber = sourceInitMsg.BlockNumber
-	order.SourceSwap.InitiateTimestamp = &sourceInitMsg.Timestamp
-	order.UpdatedAt = time.Now().UTC().Format(time.RFC3339Nano)
-
-	log.Printf("🔄 [SOURCE_INIT] Updated source swap initiate fields")
-
-	// Update the order in IPFS
-	log.Printf("💾 [SOURCE_INIT] Updating order in IPFS...")
-	newCID, err := psm.ipfsClient.UpdateOrder(order)
-	if err != nil {
-		log.Printf("❌ [SOURCE_INIT] Failed to update order in IPFS: %v", err)
-		return
-	}
-
-	log.Printf("✅ [SOURCE_INIT] Order updated in IPFS with new CID: %s", newCID)
-
-	// Update the orderbook
-	log.Printf("📚 [SOURCE_INIT] Updating orderbook...")
-	if err := psm.ipfsClient.UpdateOrderInOrderbook(psm.orderbookKey, newCID); err != nil {
-		log.Printf("❌ [SOURCE_INIT] Failed to update orderbook: %v", err)
-		return
-	}
-
-	log.Printf("✅ [SOURCE_INIT] Orderbook updated successfully")
-
-	// Get the updated orderbook CID from MFS (more reliable than IPNS resolution)
-	log.Printf("🔗 [SOURCE_INIT] Getting updated orderbook CID from MFS...")
-	orderbookCID, err := psm.ipfsClient.GetMFSCID("/orderbook")
-	if err != nil {
-		log.Printf("⚠️ [SOURCE_INIT] Failed to get orderbook CID from MFS: %v", err)
-	} else {
-		log.Printf("📚 [SOURCE_INIT] Orderbook root CID updated: %s", orderbookCID)
-		log.Printf("🔒 [SOURCE_INIT] External access: /ipns/%s → /ipfs/%s/orders.json", psm.orderbookKey, orderbookCID)
-	}
-
-	log.Printf("🎉 [SOURCE_INIT] Successfully processed source init - OldCID: %s, NewCID: %s, OrderbookCID: %s, CreateID: %s",
-		sourceInitMsg.CID, newCID, orderbookCID, order.CreateID)
+	// According to the new flow, we don't mutate data when source init occurs
+	// The source will update the order and emit it in a new CID
+	// The destination peer will receive it and validate it automatically
+	log.Printf("ℹ️ [SOURCE_INIT] Source init received - no action taken as per new flow")
+	log.Printf("ℹ️ [SOURCE_INIT] Source will update order and emit new CID: %s", sourceInitMsg.Source_Init_CID)
 }
 
 // processDestinationInitMessage processes a destination init message
@@ -520,12 +476,12 @@ func (psm *PubSubManager) processDestinationInitMessage(msg *shell.Message) {
 		return
 	}
 
-	log.Printf("📋 [DESTINATION_INIT] Parsed message: CID=%s, TxHash=%s, BlockNumber=%s",
-		destInitMsg.CID, destInitMsg.TxHash, destInitMsg.BlockNumber)
+	log.Printf("📋 [DESTINATION_INIT] Parsed message: OldCID=%s, CreateID=%s, TxHash=%s, BlockNumber=%s, SourceInitCID=%s, DestinationInitCID=%s",
+		destInitMsg.OldCID, destInitMsg.CreateID, destInitMsg.TxHash, destInitMsg.BlockNumber, destInitMsg.Source_Init_CID, destInitMsg.Destination_Init_CID)
 
-	// Get the order from IPFS
-	log.Printf("🔍 [DESTINATION_INIT] Retrieving order from IPFS: %s", destInitMsg.CID)
-	order, err := psm.ipfsClient.GetOrder(destInitMsg.CID)
+	// Get the order from IPFS using the old CID
+	log.Printf("🔍 [DESTINATION_INIT] Retrieving order from IPFS: %s", destInitMsg.OldCID)
+	order, err := psm.ipfsClient.GetOrder(destInitMsg.OldCID)
 	if err != nil {
 		log.Printf("❌ [DESTINATION_INIT] Failed to get order from IPFS: %v", err)
 		return
@@ -533,13 +489,14 @@ func (psm *PubSubManager) processDestinationInitMessage(msg *shell.Message) {
 
 	log.Printf("📄 [DESTINATION_INIT] Retrieved order: CreateID=%s, Status=%s", order.CreateID, order.Status)
 
-	// Update destination swap initiate fields
-	order.DestinationSwap.InitiateTxHash = destInitMsg.TxHash
-	order.DestinationSwap.InitiateBlockNumber = destInitMsg.BlockNumber
-	order.DestinationSwap.InitiateTimestamp = &destInitMsg.Timestamp
+	// Update the order with source init CID (we trust destination with source's init)
+	// Update source swap initiate fields with the source init CID data
+	order.SourceSwap.InitiateTxHash = destInitMsg.TxHash
+	order.SourceSwap.InitiateBlockNumber = destInitMsg.BlockNumber
+	order.SourceSwap.InitiateTimestamp = &destInitMsg.Timestamp
 	order.UpdatedAt = time.Now().UTC().Format(time.RFC3339Nano)
 
-	log.Printf("🔄 [DESTINATION_INIT] Updated destination swap initiate fields")
+	log.Printf("🔄 [DESTINATION_INIT] Updated order with source init CID: %s", destInitMsg.Source_Init_CID)
 
 	// Update the order in IPFS
 	log.Printf("💾 [DESTINATION_INIT] Updating order in IPFS...")
@@ -571,7 +528,7 @@ func (psm *PubSubManager) processDestinationInitMessage(msg *shell.Message) {
 	}
 
 	log.Printf("🎉 [DESTINATION_INIT] Successfully processed destination init - OldCID: %s, NewCID: %s, OrderbookCID: %s, CreateID: %s",
-		destInitMsg.CID, newCID, orderbookCID, order.CreateID)
+		destInitMsg.OldCID, newCID, orderbookCID, order.CreateID)
 }
 
 // processSourceRedeemMessage processes a source redeem message
@@ -585,12 +542,12 @@ func (psm *PubSubManager) processSourceRedeemMessage(msg *shell.Message) {
 		return
 	}
 
-	log.Printf("📋 [SOURCE_REDEEM] Parsed message: CID=%s, TxHash=%s, BlockNumber=%s, Secret=%s",
-		sourceRedeemMsg.CID, sourceRedeemMsg.TxHash, sourceRedeemMsg.BlockNumber, sourceRedeemMsg.Secret)
+	log.Printf("📋 [SOURCE_REDEEM] Parsed message: OldCID=%s, CreateID=%s, TxHash=%s, BlockNumber=%s, Secret=%s, SourceRedeemCID=%s",
+		sourceRedeemMsg.OldCID, sourceRedeemMsg.CreateID, sourceRedeemMsg.TxHash, sourceRedeemMsg.BlockNumber, sourceRedeemMsg.Secret, sourceRedeemMsg.Source_Redeem_CID)
 
-	// Get the order from IPFS
-	log.Printf("🔍 [SOURCE_REDEEM] Retrieving order from IPFS: %s", sourceRedeemMsg.CID)
-	order, err := psm.ipfsClient.GetOrder(sourceRedeemMsg.CID)
+	// Get the order from IPFS using the old CID
+	log.Printf("🔍 [SOURCE_REDEEM] Retrieving order from IPFS: %s", sourceRedeemMsg.OldCID)
+	order, err := psm.ipfsClient.GetOrder(sourceRedeemMsg.OldCID)
 	if err != nil {
 		log.Printf("❌ [SOURCE_REDEEM] Failed to get order from IPFS: %v", err)
 		return
@@ -598,14 +555,15 @@ func (psm *PubSubManager) processSourceRedeemMessage(msg *shell.Message) {
 
 	log.Printf("📄 [SOURCE_REDEEM] Retrieved order: CreateID=%s, Status=%s", order.CreateID, order.Status)
 
-	// Update source swap redeem fields
+	// Update the order with source redeem CID directly (user has no reason to fake the redeem)
+	// Update source swap redeem fields with the source redeem CID data
 	order.SourceSwap.RedeemTxHash = sourceRedeemMsg.TxHash
 	order.SourceSwap.RedeemBlockNumber = sourceRedeemMsg.BlockNumber
 	order.SourceSwap.RedeemTimestamp = &sourceRedeemMsg.Timestamp
 	order.SourceSwap.Secret = sourceRedeemMsg.Secret
 	order.UpdatedAt = time.Now().UTC().Format(time.RFC3339Nano)
 
-	log.Printf("🔄 [SOURCE_REDEEM] Updated source swap redeem fields")
+	log.Printf("🔄 [SOURCE_REDEEM] Updated order with source redeem CID: %s", sourceRedeemMsg.Source_Redeem_CID)
 
 	// Update the order in IPFS
 	log.Printf("💾 [SOURCE_REDEEM] Updating order in IPFS...")
@@ -637,7 +595,7 @@ func (psm *PubSubManager) processSourceRedeemMessage(msg *shell.Message) {
 	}
 
 	log.Printf("🎉 [SOURCE_REDEEM] Successfully processed source redeem - OldCID: %s, NewCID: %s, OrderbookCID: %s, CreateID: %s",
-		sourceRedeemMsg.CID, newCID, orderbookCID, order.CreateID)
+		sourceRedeemMsg.OldCID, newCID, orderbookCID, order.CreateID)
 }
 
 // processDestinationRedeemMessage processes a destination redeem message
@@ -651,12 +609,12 @@ func (psm *PubSubManager) processDestinationRedeemMessage(msg *shell.Message) {
 		return
 	}
 
-	log.Printf("📋 [DESTINATION_REDEEM] Parsed message: CID=%s, TxHash=%s, BlockNumber=%s, Secret=%s",
-		destRedeemMsg.CID, destRedeemMsg.TxHash, destRedeemMsg.BlockNumber, destRedeemMsg.Secret)
+	log.Printf("📋 [DESTINATION_REDEEM] Parsed message: OldCID=%s, CreateID=%s, TxHash=%s, BlockNumber=%s, Secret=%s, DestinationInitCID=%s, DestinationRedeemCID=%s",
+		destRedeemMsg.OldCID, destRedeemMsg.CreateID, destRedeemMsg.TxHash, destRedeemMsg.BlockNumber, destRedeemMsg.Secret, destRedeemMsg.Destination_Init_CID, destRedeemMsg.Destination_Redeem_CID)
 
-	// Get the order from IPFS
-	log.Printf("🔍 [DESTINATION_REDEEM] Retrieving order from IPFS: %s", destRedeemMsg.CID)
-	order, err := psm.ipfsClient.GetOrder(destRedeemMsg.CID)
+	// Get the order from IPFS using the old CID
+	log.Printf("🔍 [DESTINATION_REDEEM] Retrieving order from IPFS: %s", destRedeemMsg.OldCID)
+	order, err := psm.ipfsClient.GetOrder(destRedeemMsg.OldCID)
 	if err != nil {
 		log.Printf("❌ [DESTINATION_REDEEM] Failed to get order from IPFS: %v", err)
 		return
@@ -664,14 +622,14 @@ func (psm *PubSubManager) processDestinationRedeemMessage(msg *shell.Message) {
 
 	log.Printf("📄 [DESTINATION_REDEEM] Retrieved order: CreateID=%s, Status=%s", order.CreateID, order.Status)
 
-	// Update destination swap redeem fields
-	order.DestinationSwap.RedeemTxHash = destRedeemMsg.TxHash
-	order.DestinationSwap.RedeemBlockNumber = destRedeemMsg.BlockNumber
-	order.DestinationSwap.RedeemTimestamp = &destRedeemMsg.Timestamp
-	order.DestinationSwap.Secret = destRedeemMsg.Secret
+	// Update the order with destination init CID (this happens before source redeem)
+	// Update destination swap initiate fields with the destination init CID data
+	order.DestinationSwap.InitiateTxHash = destRedeemMsg.TxHash
+	order.DestinationSwap.InitiateBlockNumber = destRedeemMsg.BlockNumber
+	order.DestinationSwap.InitiateTimestamp = &destRedeemMsg.Timestamp
 	order.UpdatedAt = time.Now().UTC().Format(time.RFC3339Nano)
 
-	log.Printf("🔄 [DESTINATION_REDEEM] Updated destination swap redeem fields")
+	log.Printf("🔄 [DESTINATION_REDEEM] Updated order with destination init CID: %s", destRedeemMsg.Destination_Init_CID)
 
 	// Update the order in IPFS
 	log.Printf("💾 [DESTINATION_REDEEM] Updating order in IPFS...")
@@ -703,7 +661,7 @@ func (psm *PubSubManager) processDestinationRedeemMessage(msg *shell.Message) {
 	}
 
 	log.Printf("🎉 [DESTINATION_REDEEM] Successfully processed destination redeem - OldCID: %s, NewCID: %s, OrderbookCID: %s, CreateID: %s",
-		destRedeemMsg.CID, newCID, orderbookCID, order.CreateID)
+		destRedeemMsg.OldCID, newCID, orderbookCID, order.CreateID)
 }
 
 // publishOrderCreated publishes an order created message

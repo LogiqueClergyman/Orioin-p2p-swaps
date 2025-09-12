@@ -107,36 +107,46 @@ type OrderCreatedMessage struct {
 
 // SourceInitMessage represents the incoming message for source swap initiation
 type SourceInitMessage struct {
-	CID         string `json:"cid"`
-	TxHash      string `json:"tx_hash"`
-	BlockNumber string `json:"block_number"`
-	Timestamp   string `json:"timestamp"`
+	OldCID          string `json:"old_cid"`
+	CreateID        string `json:"create_id"`
+	TxHash          string `json:"tx_hash"`
+	BlockNumber     string `json:"block_number"`
+	Timestamp       string `json:"timestamp"`
+	Source_Init_CID string `json:"source_init_cid"`
 }
 
 // DestinationInitMessage represents the incoming message for destination swap initiation
 type DestinationInitMessage struct {
-	CID         string `json:"cid"`
-	TxHash      string `json:"tx_hash"`
-	BlockNumber string `json:"block_number"`
-	Timestamp   string `json:"timestamp"`
+	OldCID               string `json:"old_cid"`
+	CreateID             string `json:"create_id"`
+	TxHash               string `json:"tx_hash"`
+	BlockNumber          string `json:"block_number"`
+	Timestamp            string `json:"timestamp"`
+	Source_Init_CID      string `json:"source_init_cid"`
+	Destination_Init_CID string `json:"destination_init_cid"`
 }
 
 // SourceRedeemMessage represents the incoming message for source swap redemption
 type SourceRedeemMessage struct {
-	CID         string `json:"cid"`
-	TxHash      string `json:"tx_hash"`
-	BlockNumber string `json:"block_number"`
-	Timestamp   string `json:"timestamp"`
-	Secret      string `json:"secret"`
+	OldCID            string `json:"old_cid"`
+	CreateID          string `json:"create_id"`
+	TxHash            string `json:"tx_hash"`
+	BlockNumber       string `json:"block_number"`
+	Timestamp         string `json:"timestamp"`
+	Secret            string `json:"secret"`
+	Source_Redeem_CID string `json:"source_redeem_cid"`
 }
 
 // DestinationRedeemMessage represents the incoming message for destination swap redemption
 type DestinationRedeemMessage struct {
-	CID         string `json:"cid"`
-	TxHash      string `json:"tx_hash"`
-	BlockNumber string `json:"block_number"`
-	Timestamp   string `json:"timestamp"`
-	Secret      string `json:"secret"`
+	OldCID                 string `json:"old_cid"`
+	CreateID               string `json:"create_id"`
+	TxHash                 string `json:"tx_hash"`
+	BlockNumber            string `json:"block_number"`
+	Timestamp              string `json:"timestamp"`
+	Secret                 string `json:"secret"`
+	Destination_Init_CID   string `json:"destination_init_cid"`
+	Destination_Redeem_CID string `json:"destination_redeem_cid"`
 }
 
 // ValidationError represents an error during order validation
