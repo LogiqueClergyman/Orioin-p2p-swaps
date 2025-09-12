@@ -16,6 +16,19 @@ import { waitForTransactionReceipt } from "wagmi/actions";
 import { config } from "../providers/WalletProvider";
 import { useBitcoinWallet } from "@gardenfi/wallet-connectors";
 
+const defaultToAsset = {
+  chain: "arbitrum_sepolia",
+  chainLogo: "https://garden.imgix.net/chain_images/arbitrumSepolia.svg",
+  htlc: {
+    address: "0xFBD30cB9313fe580031A7E0258693E1cec002803",
+    schema: "evm:htlc_erc20",
+  },
+  decimals: 18,
+  icon: "https://garden.imgix.net/token-images/seed.svg",
+  id: "arbitrum_sepolia:seed",
+  price: "0.556385",
+};
+
 export default function Swap() {
   const { isConnected } = useAccount();
   const { provider } = useBitcoinWallet();
@@ -26,7 +39,7 @@ export default function Swap() {
     amount: 0,
   });
   const [toSwap, setToSwap] = useState<SwapParams>({
-    asset: defaultAsset,
+    asset: defaultToAsset,
     amount: 0,
   });
   const [isFromModalOpen, setIsFromModalOpen] = useState(false);
