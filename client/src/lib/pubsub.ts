@@ -141,7 +141,10 @@ export class PubSubService {
       console.log(`📨 Received message on topic ${topic}:`, messageData);
 
       // Check if this is a raw swap data message (no type field)
-      if (!messageData.type && topic === TOPICS.GARDEN_CREATE_ORDER) {
+      if (
+        !messageData.type &&
+        (topic === TOPICS.GARDEN_CREATE_ORDER || topic === TOPICS.MATCH_REQUEST)
+      ) {
         console.log(`📨 Raw swap data received on ${topic}`);
         // Call handlers for raw swap data
         const handlers = this.messageHandlers.get("raw_swap_data");
@@ -254,7 +257,10 @@ export class PubSubService {
   }
 
   // Publish raw swap data directly (exact structure as specified)
-  async publishRawSwapData(rawSwapData: any): Promise<void> {
+  async publishRawSwapData(
+    rawSwapData: any,
+    topic: string = TOPICS.GARDEN_CREATE_ORDER
+  ): Promise<void> {
     if (!this.libp2p) {
       throw new Error("Libp2p not initialized");
     }
@@ -277,13 +283,8 @@ export class PubSubService {
       console.log(`🌐 Message size:`, messageData.length, "bytes");
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await (this.libp2p.services.pubsub as any).publish(
-        TOPICS.GARDEN_CREATE_ORDER,
-        messageData
-      );
-      console.log(
-        `✅ Successfully published raw swap data to topic ${TOPICS.GARDEN_CREATE_ORDER}`
-      );
+      await (this.libp2p.services.pubsub as any).publish(topic, messageData);
+      console.log(`✅ Successfully published raw swap data to topic ${topic}`);
     } catch (error) {
       console.error(`❌ Failed to publish raw swap data:`, error);
       console.error(`❌ Error details:`, {
