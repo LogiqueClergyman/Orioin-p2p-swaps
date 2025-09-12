@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 )
 
 func main() {
@@ -31,38 +32,45 @@ func main() {
 	validator := NewValidator()
 	log.Println("Validator initialized")
 
-	// Create IPNS key for orderbook if it doesn't exist
+	// Create IPNS key for orderbook if it doesn't exist (for external access)
 	keyID, err := ipfsClient.CreateIPNSKey(*orderbookKey)
 	if err != nil {
 		log.Fatalf("Failed to create IPNS key: %v", err)
 	}
 	log.Printf("IPNS key ready: %s (ID: %s)", *orderbookKey, keyID)
 
-	// Initialize orderbook if it doesn't exist
-	_, err = ipfsClient.GetOrderbookFromIPNS(*orderbookKey)
+	// Initialize MFS orderbook
+	log.Println("Initializing MFS orderbook...")
+	_, err = ipfsClient.GetOrderbookMFS()
 	if err != nil {
-		log.Println("Orderbook doesn't exist, creating initial orderbook...")
-		if err := ipfsClient.InitializeOrderbook(*orderbookKey); err != nil {
-			log.Fatalf("Failed to initialize orderbook: %v", err)
+		log.Println("MFS orderbook doesn't exist, creating initial orderbook...")
+		initialOrderbook := &Orderbook{
+			Orders:    []string{},
+			UpdatedAt: time.Now(),
 		}
-		log.Println("Successfully initialized orderbook")
 
-		// Verify IPNS is working
-		if err := ipfsClient.CheckIPNSHealth(*orderbookKey); err != nil {
-			log.Printf("⚠️ Warning: IPNS health check failed: %v", err)
-			log.Println("This may cause issues with orderbook resolution")
-		} else {
-			log.Println("✅ IPNS health check passed")
+		if err := ipfsClient.StoreOrderbookMFS(initialOrderbook); err != nil {
+			log.Fatalf("Failed to initialize MFS orderbook: %v", err)
 		}
+
+		// Publish to IPNS for external access
+		if err := ipfsClient.PublishOrderbookMFS(*orderbookKey); err != nil {
+			log.Printf("⚠️ Warning: Failed to publish MFS to IPNS: %v", err)
+			log.Println("MFS orderbook is still functional locally")
+		} else {
+			log.Println("✅ MFS orderbook published to IPNS")
+		}
+
+		log.Println("Successfully initialized MFS orderbook")
 	} else {
-		log.Println("Found existing orderbook")
+		log.Println("Found existing MFS orderbook")
 
-		// Verify IPNS is working
-		if err := ipfsClient.CheckIPNSHealth(*orderbookKey); err != nil {
-			log.Printf("⚠️ Warning: IPNS health check failed: %v", err)
-			log.Println("This may cause issues with orderbook resolution")
+		// Publish current state to IPNS
+		if err := ipfsClient.PublishOrderbookMFS(*orderbookKey); err != nil {
+			log.Printf("⚠️ Warning: Failed to publish MFS to IPNS: %v", err)
+			log.Println("MFS orderbook is still functional locally")
 		} else {
-			log.Println("✅ IPNS health check passed")
+			log.Println("✅ MFS orderbook published to IPNS")
 		}
 	}
 

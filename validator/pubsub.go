@@ -349,13 +349,14 @@ func (psm *PubSubManager) processCreateOrderMessage(msg *shell.Message) {
 
 	log.Printf("✅ [ORDER_CREATE] Order added to orderbook successfully")
 
-	// Get the updated orderbook CID from IPNS
-	log.Printf("🔗 [ORDER_CREATE] Getting updated orderbook CID from IPNS...")
-	orderbookCID, err := psm.ipfsClient.ResolveIPNS(psm.orderbookKey)
+	// Get the updated orderbook CID from MFS (more reliable than IPNS resolution)
+	log.Printf("🔗 [ORDER_CREATE] Getting updated orderbook CID from MFS...")
+	orderbookCID, err := psm.ipfsClient.GetMFSCID("/orderbook")
 	if err != nil {
-		log.Printf("⚠️ [ORDER_CREATE] Failed to get orderbook CID from IPNS: %v", err)
+		log.Printf("⚠️ [ORDER_CREATE] Failed to get orderbook CID from MFS: %v", err)
 	} else {
 		log.Printf("📚 [ORDER_CREATE] Orderbook root CID updated: %s", orderbookCID)
+		log.Printf("🔒 [ORDER_CREATE] External access: /ipns/%s → /ipfs/%s/orders.json", psm.orderbookKey, orderbookCID)
 	}
 
 	log.Printf("🎉 [ORDER_CREATE] Successfully created order - OrderCID: %s, OrderbookCID: %s, CreateID: %s", cid, orderbookCID, order.CreateID)
@@ -429,13 +430,14 @@ func (psm *PubSubManager) processMatchOrderMessage(msg *shell.Message) {
 
 	log.Printf("✅ [ORDER_MATCH] Orderbook updated successfully")
 
-	// Get the updated orderbook CID from IPNS
-	log.Printf("🔗 [ORDER_MATCH] Getting updated orderbook CID from IPNS...")
-	orderbookCID, err := psm.ipfsClient.ResolveIPNS(psm.orderbookKey)
+	// Get the updated orderbook CID from MFS (more reliable than IPNS resolution)
+	log.Printf("🔗 [ORDER_MATCH] Getting updated orderbook CID from MFS...")
+	orderbookCID, err := psm.ipfsClient.GetMFSCID("/orderbook")
 	if err != nil {
-		log.Printf("⚠️ [ORDER_MATCH] Failed to get orderbook CID from IPNS: %v", err)
+		log.Printf("⚠️ [ORDER_MATCH] Failed to get orderbook CID from MFS: %v", err)
 	} else {
 		log.Printf("📚 [ORDER_MATCH] Orderbook root CID updated: %s", orderbookCID)
+		log.Printf("🔒 [ORDER_MATCH] External access: /ipns/%s → /ipfs/%s/orders.json", psm.orderbookKey, orderbookCID)
 	}
 
 	log.Printf("🎉 [ORDER_MATCH] Successfully matched order - OldCID: %s, NewCID: %s, OrderbookCID: %s, CreateID: %s",
@@ -493,13 +495,14 @@ func (psm *PubSubManager) processSourceInitMessage(msg *shell.Message) {
 
 	log.Printf("✅ [SOURCE_INIT] Orderbook updated successfully")
 
-	// Get the updated orderbook CID from IPNS
-	log.Printf("🔗 [SOURCE_INIT] Getting updated orderbook CID from IPNS...")
-	orderbookCID, err := psm.ipfsClient.ResolveIPNS(psm.orderbookKey)
+	// Get the updated orderbook CID from MFS (more reliable than IPNS resolution)
+	log.Printf("🔗 [SOURCE_INIT] Getting updated orderbook CID from MFS...")
+	orderbookCID, err := psm.ipfsClient.GetMFSCID("/orderbook")
 	if err != nil {
-		log.Printf("⚠️ [SOURCE_INIT] Failed to get orderbook CID from IPNS: %v", err)
+		log.Printf("⚠️ [SOURCE_INIT] Failed to get orderbook CID from MFS: %v", err)
 	} else {
 		log.Printf("📚 [SOURCE_INIT] Orderbook root CID updated: %s", orderbookCID)
+		log.Printf("🔒 [SOURCE_INIT] External access: /ipns/%s → /ipfs/%s/orders.json", psm.orderbookKey, orderbookCID)
 	}
 
 	log.Printf("🎉 [SOURCE_INIT] Successfully processed source init - OldCID: %s, NewCID: %s, OrderbookCID: %s, CreateID: %s",
@@ -557,13 +560,14 @@ func (psm *PubSubManager) processDestinationInitMessage(msg *shell.Message) {
 
 	log.Printf("✅ [DESTINATION_INIT] Orderbook updated successfully")
 
-	// Get the updated orderbook CID from IPNS
-	log.Printf("🔗 [DESTINATION_INIT] Getting updated orderbook CID from IPNS...")
-	orderbookCID, err := psm.ipfsClient.ResolveIPNS(psm.orderbookKey)
+	// Get the updated orderbook CID from MFS (more reliable than IPNS resolution)
+	log.Printf("🔗 [DESTINATION_INIT] Getting updated orderbook CID from MFS...")
+	orderbookCID, err := psm.ipfsClient.GetMFSCID("/orderbook")
 	if err != nil {
-		log.Printf("⚠️ [DESTINATION_INIT] Failed to get orderbook CID from IPNS: %v", err)
+		log.Printf("⚠️ [DESTINATION_INIT] Failed to get orderbook CID from MFS: %v", err)
 	} else {
 		log.Printf("📚 [DESTINATION_INIT] Orderbook root CID updated: %s", orderbookCID)
+		log.Printf("🔒 [DESTINATION_INIT] External access: /ipns/%s → /ipfs/%s/orders.json", psm.orderbookKey, orderbookCID)
 	}
 
 	log.Printf("🎉 [DESTINATION_INIT] Successfully processed destination init - OldCID: %s, NewCID: %s, OrderbookCID: %s, CreateID: %s",
@@ -622,13 +626,14 @@ func (psm *PubSubManager) processSourceRedeemMessage(msg *shell.Message) {
 
 	log.Printf("✅ [SOURCE_REDEEM] Orderbook updated successfully")
 
-	// Get the updated orderbook CID from IPNS
-	log.Printf("🔗 [SOURCE_REDEEM] Getting updated orderbook CID from IPNS...")
-	orderbookCID, err := psm.ipfsClient.ResolveIPNS(psm.orderbookKey)
+	// Get the updated orderbook CID from MFS (more reliable than IPNS resolution)
+	log.Printf("🔗 [SOURCE_REDEEM] Getting updated orderbook CID from MFS...")
+	orderbookCID, err := psm.ipfsClient.GetMFSCID("/orderbook")
 	if err != nil {
-		log.Printf("⚠️ [SOURCE_REDEEM] Failed to get orderbook CID from IPNS: %v", err)
+		log.Printf("⚠️ [SOURCE_REDEEM] Failed to get orderbook CID from MFS: %v", err)
 	} else {
 		log.Printf("📚 [SOURCE_REDEEM] Orderbook root CID updated: %s", orderbookCID)
+		log.Printf("🔒 [SOURCE_REDEEM] External access: /ipns/%s → /ipfs/%s/orders.json", psm.orderbookKey, orderbookCID)
 	}
 
 	log.Printf("🎉 [SOURCE_REDEEM] Successfully processed source redeem - OldCID: %s, NewCID: %s, OrderbookCID: %s, CreateID: %s",
@@ -687,13 +692,14 @@ func (psm *PubSubManager) processDestinationRedeemMessage(msg *shell.Message) {
 
 	log.Printf("✅ [DESTINATION_REDEEM] Orderbook updated successfully")
 
-	// Get the updated orderbook CID from IPNS
-	log.Printf("🔗 [DESTINATION_REDEEM] Getting updated orderbook CID from IPNS...")
-	orderbookCID, err := psm.ipfsClient.ResolveIPNS(psm.orderbookKey)
+	// Get the updated orderbook CID from MFS (more reliable than IPNS resolution)
+	log.Printf("🔗 [DESTINATION_REDEEM] Getting updated orderbook CID from MFS...")
+	orderbookCID, err := psm.ipfsClient.GetMFSCID("/orderbook")
 	if err != nil {
-		log.Printf("⚠️ [DESTINATION_REDEEM] Failed to get orderbook CID from IPNS: %v", err)
+		log.Printf("⚠️ [DESTINATION_REDEEM] Failed to get orderbook CID from MFS: %v", err)
 	} else {
 		log.Printf("📚 [DESTINATION_REDEEM] Orderbook root CID updated: %s", orderbookCID)
+		log.Printf("🔒 [DESTINATION_REDEEM] External access: /ipns/%s → /ipfs/%s/orders.json", psm.orderbookKey, orderbookCID)
 	}
 
 	log.Printf("🎉 [DESTINATION_REDEEM] Successfully processed destination redeem - OldCID: %s, NewCID: %s, OrderbookCID: %s, CreateID: %s",

@@ -55,7 +55,7 @@ create_test_order() {
     "timelock": 0,
     "filled_amount": "0",
     "amount": "1000000000000000000",
-    "secret_hash": "0x057ff5cacab1d75df04e8e9d349f0d8dd92e87b989244b934d9b09bc99fc4173",
+    "secret_hash": "0x057ff5cacab1d75df04e8e9d349f0d8dd92e87b989244b934d9b09bc99fc4174",
     "secret": "",
     "initiate_tx_hash": "",
     "redeem_tx_hash": "",
