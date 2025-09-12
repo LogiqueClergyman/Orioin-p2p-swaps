@@ -6,7 +6,15 @@ import { ExchangeIcon } from "@gardenfi/garden-book";
 import type { AssetResponseType, AssetType } from "../types/asset";
 
 export default function Swap(){
-    const [assets, setAssets] = useState<AssetType[]>([]);
+    const [assets, setAssets] = useState<AssetType[]>([{
+        chain: "bitcoin",
+        chainLogo: "https://garden.imgix.net/token-images/bitcoin.svg",
+        htlc: null,
+        decimals: 8,
+        icon: "https://garden.imgix.net/token-images/bitcoin.svg",
+        id: "btc:btc",
+        price: "114895"
+    }]);
     useEffect(
         ()=>{
             const fetchAndSetAssets = async ()=>{

@@ -12,7 +12,7 @@ export default function AssetRow(asset: AssetType){
                 <i>{parseAssetName(asset?.id??":")}</i>
                 <div className="w-12 flex items-center justify-center flex-wrap">
                     <img className="w-1/2 aspect-square" alt="asset" src={asset.icon}/>
-                    <img className="w-1/2 aspect-square" alt="chain" src={asset.chainLogo || ""}/>
+                    <img className="w-1/2 aspect-square" alt="chain" src={asset.chainLogo || "https://garden.imgix.net/token-images/bitcoin.svg"}/>
                 </div>
             </div>
         </div>
