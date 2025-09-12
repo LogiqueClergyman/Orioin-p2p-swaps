@@ -45,12 +45,23 @@ export default function AssetModal({
                 className="flex items-center justify-between p-3 rounded-lg hover:bg-[#333333] cursor-pointer transition-colors"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 bg-black rounded-full flex items-center justify-center">
-                    <img
-                      className="w-6 h-6 rounded-full"
-                      alt="asset"
-                      src={asset.icon}
-                    />
+                  <div className="relative">
+                    <div className="w-8 h-8 bg-black rounded-full flex items-center justify-center">
+                      <img
+                        className="w-6 h-6 rounded-full"
+                        alt="asset"
+                        src={asset.icon}
+                      />
+                    </div>
+                    {asset.chainLogo && (
+                      <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-white rounded-full flex items-center justify-center border border-[#444444]">
+                        <img
+                          className="w-3 h-3 rounded-full z-50"
+                          alt="chain"
+                          src={asset.chainLogo}
+                        />
+                      </div>
+                    )}
                   </div>
                   <div>
                     <p className="font-medium text-white text-crow-regular">
