@@ -10,7 +10,13 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@gardenfi/core": "2.5.3",
+    "@gardenfi/garden-book": "0.2.2",
+    "@gardenfi/orderbook": "2.5.3",
+    "@gardenfi/react-hooks": "2.5.3",
+    "@gardenfi/utils": "2.5.3",
     "@tailwindcss/vite": "^4.1.13",
+    "axios": "^1.12.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "tailwindcss": "^4.1.13"
