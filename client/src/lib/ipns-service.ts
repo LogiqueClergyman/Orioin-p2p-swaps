@@ -293,22 +293,174 @@ export class IPNSService {
         // For now, let's try a common approach - the orders.json might be at a predictable path
         // or we might need to parse the MFS structure more carefully
 
-        // Let's try to fetch orders.json from the same directory
-        const ordersContent = await this.fetchIPFSContent(
-          "Qmd6hp592wk2mNpCQ9uSgdxJNemJJiSBowkdbfYQ6WzjV2/orders.json"
+        // The MFS data is in protobuf format - we can see "orders.json" in the binary data
+        // Since this is a directory structure, we need to parse the protobuf to find the CID
+        // For now, let's try a different approach - use the HTTP API to list the directory
+
+        console.log(
+          "📁 MFS data is protobuf format - trying HTTP API directory listing"
         );
 
-        if (ordersContent) {
-          console.log("✅ Successfully fetched orders.json content");
-          // Try to parse as JSON
-          try {
-            const ordersData = JSON.parse(ordersContent);
-            console.log("📊 Orders data parsed:", ordersData);
-            this.emitOrdersUpdate(ordersData);
-            return;
-          } catch (parseError) {
-            console.log("❌ Failed to parse orders.json as JSON:", parseError);
+        try {
+          // Try to list the directory contents using HTTP API
+          const listResponse = await fetch(
+            `http://10.67.22.68:5001/api/v0/ls?arg=Qmd6hp592wk2mNpCQ9uSgdxJNemJJiSBowkdbfYQ6WzjV2&encoding=json`,
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+              },
+              mode: "cors",
+            }
+          );
+
+          if (listResponse.ok) {
+            const listData = await listResponse.json();
+            console.log("📋 Directory listing:", listData);
+
+            // Look for orders.json in the directory listing
+            if (
+              listData.Objects &&
+              listData.Objects[0] &&
+              listData.Objects[0].Links
+            ) {
+              const ordersFile = listData.Objects[0].Links.find(
+                (link: any) => link.Name === "orders.json"
+              );
+
+              if (ordersFile) {
+                console.log("📄 Found orders.json file:", ordersFile);
+                const ordersContent = await this.fetchIPFSContent(
+                  ordersFile.Hash
+                );
+
+                if (ordersContent) {
+                  console.log("✅ Successfully fetched orders.json content");
+
+                  // The orders.json contains binary protobuf data - we can't decode it as text
+                  // Instead, let's use the HTTP API to get the directory listing which will give us CIDs directly
+                  console.log(
+                    "🔍 orders.json is binary protobuf - using HTTP API to get CIDs"
+                  );
+
+                  try {
+                    // Use HTTP API to list the contents of the orders.json file
+                    const ordersListResponse = await fetch(
+                      `http://10.67.22.68:5001/api/v0/ls?arg=${ordersFile.Hash}&encoding=json`,
+                      {
+                        method: "POST",
+                        headers: {
+                          "Content-Type": "application/json",
+                          Accept: "application/json",
+                        },
+                        mode: "cors",
+                      }
+                    );
+
+                    if (ordersListResponse.ok) {
+                      const ordersListData = await ordersListResponse.json();
+                      console.log(
+                        "📋 Orders directory listing:",
+                        ordersListData
+                      );
+
+                      // Extract CIDs from the directory listing
+                      const cidMatches = [];
+                      if (
+                        ordersListData.Objects &&
+                        ordersListData.Objects[0] &&
+                        ordersListData.Objects[0].Links
+                      ) {
+                        for (const link of ordersListData.Objects[0].Links) {
+                          if (link.Hash && link.Hash.startsWith("Qm")) {
+                            cidMatches.push(link.Hash);
+                          }
+                        }
+                      }
+
+                      console.log(
+                        "🔍 CIDs extracted from directory listing:",
+                        cidMatches
+                      );
+
+                      if (cidMatches && cidMatches.length > 0) {
+                        console.log(
+                          `📋 Found ${cidMatches.length} order CIDs, fetching each order...`
+                        );
+
+                        const allOrders = [];
+                        for (let i = 0; i < cidMatches.length; i++) {
+                          const orderCid = cidMatches[i];
+                          console.log(
+                            `📥 Fetching order ${i + 1}/${
+                              cidMatches.length
+                            }: ${orderCid}`
+                          );
+
+                          try {
+                            const orderContent = await this.fetchIPFSContent(
+                              orderCid
+                            );
+                            if (orderContent) {
+                              try {
+                                const orderData = JSON.parse(orderContent);
+                                allOrders.push(orderData);
+                                console.log(
+                                  `✅ Order ${
+                                    i + 1
+                                  } fetched and parsed successfully`
+                                );
+                              } catch (parseError) {
+                                console.log(
+                                  `❌ Failed to parse order ${i + 1} as JSON:`,
+                                  parseError
+                                );
+                              }
+                            } else {
+                              console.log(`❌ Failed to fetch order ${i + 1}`);
+                            }
+                          } catch (fetchError) {
+                            console.log(
+                              `❌ Error fetching order ${i + 1}:`,
+                              fetchError
+                            );
+                          }
+                        }
+
+                        console.log(
+                          `🎯 Successfully processed ${allOrders.length} orders`
+                        );
+                        console.log("📊 All orders data:", allOrders);
+                        this.emitOrdersUpdate(allOrders);
+                        return;
+                      } else {
+                        console.log(
+                          "❌ No CIDs found in orders directory listing"
+                        );
+                      }
+                    } else {
+                      console.log(
+                        "❌ Failed to get orders directory listing:",
+                        ordersListResponse.status
+                      );
+                    }
+                  } catch (listError) {
+                    console.log(
+                      "❌ Error getting orders directory listing:",
+                      listError
+                    );
+                  }
+                }
+              } else {
+                console.log("❌ orders.json not found in directory listing");
+              }
+            }
+          } else {
+            console.log("❌ Failed to list directory:", listResponse.status);
           }
+        } catch (listError) {
+          console.log("❌ Directory listing failed:", listError);
         }
       } catch (fetchError) {
         console.log("❌ Failed to fetch orders.json:", fetchError);
