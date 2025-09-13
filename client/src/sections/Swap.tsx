@@ -10,7 +10,7 @@ import {
   type AssetType,
   type SwapParams,
   type SwapOrder,
-} from "../types/asset";
+} from "../types/primitives";
 import { useAccount, useConnect, useWriteContract } from "wagmi";
 import { HTLC_ABI } from "../types/htlc";
 import { waitForTransactionReceipt } from "wagmi/actions";
