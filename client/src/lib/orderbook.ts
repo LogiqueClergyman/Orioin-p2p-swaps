@@ -52,7 +52,8 @@ export class OrderbookService {
     secretHash: string,
     timelock: number,
     userAddress: string,
-    isSource: boolean = true
+    isSource: boolean = true,
+    assetId: string
   ): SwapData {
     const now = new Date().toISOString();
 
@@ -62,7 +63,7 @@ export class OrderbookService {
       deleted_at: null,
       peer_id: this.peerId,
       swap_id: swapId,
-      asset_id: "",
+      asset_id: assetId,
       chain: chain, // Use the actual chain parameter
       asset: asset, // Use the actual asset parameter
       htlc_address: isSource
@@ -253,8 +254,10 @@ export class OrderbookService {
     expiresIn: number = 3600000, // 1 hour default
     sourceChain: string,
     sourceAsset: string = "0xE413743B51f3cC8b3ac24addf50D18fa138cB0Bb",
+    sourceAssetId: string,
     destinationChain: string,
     destinationAsset: string,
+    destinationAssetId: string,
     timelock: number = 115200,
     secretHash?: string,
     userAddress?: string
@@ -277,7 +280,8 @@ export class OrderbookService {
       finalSecretHash,
       timelock,
       userAddr, // User's address
-      true // Source swap: user is initiator
+      true, // Source swap: user is initiator
+      sourceAssetId
     );
 
     const destinationSwap = this.createInitialSwapData(
@@ -288,7 +292,8 @@ export class OrderbookService {
       finalSecretHash,
       timelock,
       userAddr, // User's address
-      false // Destination swap: user is redeemer
+      false, // Destination swap: user is redeemer
+      destinationAssetId
     );
 
     // Calculate price for order display (destination amount / source amount)

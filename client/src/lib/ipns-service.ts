@@ -107,19 +107,14 @@ export class IPNSService {
 
           if (contentResponse.ok) {
             const contentData = await contentResponse.json();
-            console.log("📊 Data from last hash:", contentData);
             
             // Log the orders array if it exists
             if (contentData.orders) {
-              console.log("📋 Orders array:", contentData.orders);
               
-              // Fetch data from each CID in the orders array
-              console.log(`🔄 Fetching data from ${contentData.orders.length} order CIDs...`);
-              
+              // Fetch data from each CID in the orders arr              
               const allOrders = [];
               for (let i = 0; i < contentData.orders.length; i++) {
                 const orderCid = contentData.orders[i];
-                console.log(`📥 Fetching order ${i + 1}/${contentData.orders.length}: ${orderCid}`);
                 
                 try {
                   const orderResponse = await fetch(
@@ -136,7 +131,6 @@ export class IPNSService {
                   
                   if (orderResponse.ok) {
                     const orderData = await orderResponse.json();
-                    console.log(`✅ Order ${i + 1} data:`, orderData);
                     allOrders.push(orderData);
                   } else {
                     console.log(`❌ Failed to fetch order ${i + 1} (${orderCid}):`, orderResponse.status);
@@ -146,7 +140,6 @@ export class IPNSService {
                 }
               }
               
-              console.log(`🎯 Successfully fetched ${allOrders.length} orders`);
               return allOrders;
             }
           } else {
@@ -165,7 +158,6 @@ export class IPNSService {
       console.error("❌ SIMPLE IPNS FETCH FAILED:", error);
       return [];
     }
-    console.log("🏁 ===== SIMPLE IPNS FETCH COMPLETED =====");
     return [];
   }
 

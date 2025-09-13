@@ -12,6 +12,10 @@ export default function TransactionRow({ tx, assets, onOrderClick }: Transaction
   const [sourcePrice, setSourcePrice] = useState<number>(0);
   const [destPrice, setDestPrice] = useState<number>(0);
 
+  if (tx.source_swap.initiate_tx_hash == "" && new Date(tx.created_at) > new Date(Date.now() - 1000 * 60 * 60 * 24)) {
+    tx.status = "active";
+  }
+
   useEffect(() => {
     setSourcePrice(
       parseInt(
@@ -88,12 +92,12 @@ export default function TransactionRow({ tx, assets, onOrderClick }: Transaction
             tx.destination_swap.amount,
             tx.destination_swap?.decimals ?? 8
           ) *
-            BigInt(sourcePrice) -
+            sourcePrice -
           normalizeAmount(
             tx.source_swap.amount,
             tx.source_swap?.decimals ?? 8
           ) *
-            BigInt(destPrice)
+            destPrice
         ).toString()}
       </td>
       <td className="px-4 py-3">

@@ -29,8 +29,10 @@ export interface UseOrderbookReturn {
     expiresIn?: number,
     sourceChain?: string,
     sourceAsset?: string,
+    sourceAssetId?: string,
     destinationChain?: string,
     destinationAsset?: string,
+    destinationAssetId?: string,
     timelock?: number,
     secretHash?: string,
     userAddress?: string
@@ -123,8 +125,10 @@ export function useOrderbook(): UseOrderbookReturn {
       expiresIn: number = 3600000,
       sourceChain?: string,
       sourceAsset?: string,
+      sourceAssetId?: string,
       destinationChain?: string,
       destinationAsset?: string,
+      destinationAssetId?: string,
       timelock?: number,
       secretHash?: string,
       userAddress?: string
@@ -142,8 +146,10 @@ export function useOrderbook(): UseOrderbookReturn {
           expiresIn,
           sourceChain || "",
           sourceAsset || "",
+          sourceAssetId || "",
           destinationChain || "",
           destinationAsset || "",
+          destinationAssetId || "",
           timelock,
           secretHash,
           userAddress

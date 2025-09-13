@@ -40,5 +40,5 @@ export function formatTimeAgo(timestamp: string): string {
 }
 
 export function normalizeAmount(amount: string, decimals: number) {
-  return BigInt(amount) / BigInt(10 ** decimals);
+  return Number(amount) / 10 ** decimals;
 }

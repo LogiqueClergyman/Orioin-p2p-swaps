@@ -1,6 +1,6 @@
 import Orderbook from "./Orderbook";
 import Swap from "./Swap";
-import type { SwapOrder } from "../types/asset";
+import type { SwapOrder } from "../types/primitives";
 import { useState } from "react";
 
 export default function Hero() {

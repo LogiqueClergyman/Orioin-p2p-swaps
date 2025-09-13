@@ -147,29 +147,77 @@ export default function Swap({ selectedOrder }: SwapProps) {
   // Determine if we should show matching mode
   const isMatchingMode = selectedOrder && !isUserInitiator;
 
+  // Debug logging
+  useEffect(() => {
+    console.log("🔍 Swap Component Debug:", {
+      selectedOrder: selectedOrder ? "present" : "missing",
+      address,
+      isUserInitiator,
+      isMatchingMode,
+      orderStatus: selectedOrder?.status,
+      fromSwapAmount: fromSwap.amount,
+      toSwapAmount: toSwap.amount,
+      isConnected,
+      chainId,
+      isChainSupported: isChainSupported(chainId || 0)
+    });
+  }, [selectedOrder, address, isUserInitiator, isMatchingMode, fromSwap.amount, toSwap.amount, isConnected, chainId]);
+
   // Update swap parameters when selectedOrder changes
   useEffect(() => {
-    if (selectedOrder && isMatchingMode) {
-      // For matching mode, reverse the display:
-      // - fromSwap shows what the user will pay (destination_swap becomes source)
-      // - toSwap shows what the user will receive (source_swap becomes destination)
+    console.log("🔄 Swap parameters useEffect triggered:", {
+      selectedOrder: selectedOrder ? "present" : "missing",
+      isMatchingMode,
+      assetsLength: assets.length,
+      assetsLoaded: assets.length > 1
+    });
+
+    if (selectedOrder && isMatchingMode && assets.length > 1) {
+      console.log("Setting fromSwap and toSwap for matching mode");
+      // For matching mode, show the order details as they are:
+      // - fromSwap shows what the original initiator will pay (source_swap)
+      // - toSwap shows what the original initiator will receive (destination_swap)
+      
+      console.log("Looking for assets:", {
+        sourceAssetId: selectedOrder.source_swap.asset_id,
+        destinationAssetId: selectedOrder.destination_swap.asset_id,
+        availableAssets: assets.map(a => a.id)
+      });
       
       // Find assets by ID
-      const destinationAsset = assets.find(asset => asset.id === selectedOrder.destination_swap.asset_id);
       const sourceAsset = assets.find(asset => asset.id === selectedOrder.source_swap.asset_id);
+      const destinationAsset = assets.find(asset => asset.id === selectedOrder.destination_swap.asset_id);
       
-      if (destinationAsset && sourceAsset) {
+      console.log("Found assets:", {
+        sourceAsset: sourceAsset ? "found" : "not found",
+        destinationAsset: destinationAsset ? "found" : "not found"
+      });
+      
+      if (sourceAsset && destinationAsset) {
+        const sourceAmount = parseFloat(selectedOrder.source_swap.amount) / Math.pow(10, selectedOrder.source_swap.decimals);
+        const destinationAmount = parseFloat(selectedOrder.destination_swap.amount) / Math.pow(10, selectedOrder.destination_swap.decimals);
+        
+        console.log("Setting swap parameters:", {
+          sourceAmount,
+          destinationAmount,
+          sourceAsset: sourceAsset.id,
+          destinationAsset: destinationAsset.id
+        });
+        
         setFromSwap({
-          asset: destinationAsset,
-          amount: parseFloat(selectedOrder.destination_swap.amount) / Math.pow(10, selectedOrder.destination_swap.decimals),
+          asset: sourceAsset,
+          amount: sourceAmount,
         });
         setToSwap({
-          asset: sourceAsset,
-          amount: parseFloat(selectedOrder.source_swap.amount) / Math.pow(10, selectedOrder.source_swap.decimals),
+          asset: destinationAsset,
+          amount: destinationAmount,
         });
+      } else {
+        console.log("❌ Could not find required assets for matching mode");
       }
     } else if (!selectedOrder) {
       // Reset to default when no order is selected
+      console.log("Resetting to default");
       setFromSwap({
         asset: defaultAsset,
         amount: 0,
@@ -178,6 +226,8 @@ export default function Swap({ selectedOrder }: SwapProps) {
         asset: defaultToAsset,
         amount: 0,
       });
+    } else if (selectedOrder && isMatchingMode && assets.length <= 1) {
+      console.log("⏳ Waiting for assets to load before setting matching mode");
     }
   }, [selectedOrder, isMatchingMode, assets]);
 
@@ -315,14 +365,18 @@ export default function Swap({ selectedOrder }: SwapProps) {
         destinationAmount: toSwap.amount,
         sourceChain,
         sourceAsset,
+        sourceAssetId: fromSwap.asset.id,
         destinationChain,
         destinationAsset,
+        destinationAssetId: toSwap.asset.id,
         secretHash,
         createOrderId,
         userAddress: address,
         chainId: walletChain.chainId,
       });
 
+      console.log("fromSwap.asset.id", fromSwap.asset.id);
+      console.log("toSwap.asset.id", toSwap.asset.id);
       // Create the order using the orderbook service
       const orderId = await createOrder(
         pair,
@@ -332,8 +386,10 @@ export default function Swap({ selectedOrder }: SwapProps) {
         3600000, // 1 hour expiration
         sourceChain,
         sourceAsset,
+        fromSwap.asset.id,
         destinationChain,
         destinationAsset,
+        toSwap.asset.id,
         115200, // Default timelock (32 hours)
         secretHash,
         address // User's wallet address
@@ -401,7 +457,7 @@ export default function Swap({ selectedOrder }: SwapProps) {
             isMatchingOrder ||
             orderbookLoading ||
             !isChainSupported(chainId || 0) ||
-            (isMatchingMode && (fromSwap.amount <= 0 || toSwap.amount <= 0))
+            (!isMatchingMode && (fromSwap.amount <= 0 || toSwap.amount <= 0))
           }
           onClick={isMatchingMode ? handleMatchOrder : handleButtonClick}
           title={
@@ -415,7 +471,7 @@ export default function Swap({ selectedOrder }: SwapProps) {
               ? "Matching order..."
               : orderbookLoading
               ? "Loading orderbook..."
-              : isMatchingMode && (fromSwap.amount <= 0 || toSwap.amount <= 0)
+              : !isMatchingMode && (fromSwap.amount <= 0 || toSwap.amount <= 0)
               ? "Please enter valid amounts"
               : ""
           }
