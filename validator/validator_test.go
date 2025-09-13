@@ -57,9 +57,9 @@ func TestValidator_ValidateMatchOrderMessage(t *testing.T) {
 
 	// Valid message
 	validMsg := &MatchOrderMessage{
-		OrderCID:            "QmTestCID123456789",
-		DestinationOwner:    "0x3333333333333333333333333333333333333333",
-		DestinationDelegate: "0x4444444444444444444444444444444444444444",
+		OrderCID:             "QmTestCID123456789",
+		SourceRedeemer:       "0x3333333333333333333333333333333333333333",
+		DestinationInitiator: "0x4444444444444444444444444444444444444444",
 	}
 
 	err := validator.ValidateMatchOrderMessage(validMsg)
@@ -69,9 +69,9 @@ func TestValidator_ValidateMatchOrderMessage(t *testing.T) {
 
 	// Invalid message - empty CID
 	invalidMsg := &MatchOrderMessage{
-		OrderCID:            "",
-		DestinationOwner:    "0x3333333333333333333333333333333333333333",
-		DestinationDelegate: "0x4444444444444444444444444444444444444444",
+		OrderCID:             "",
+		SourceRedeemer:       "0x3333333333333333333333333333333333333333",
+		DestinationInitiator: "0x4444444444444444444444444444444444444444",
 	}
 
 	err = validator.ValidateMatchOrderMessage(invalidMsg)

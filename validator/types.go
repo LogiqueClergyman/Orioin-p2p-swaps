@@ -96,9 +96,9 @@ type CreateOrderMessage struct {
 
 // MatchOrderMessage represents the incoming message for matching an order
 type MatchOrderMessage struct {
-	OrderCID            string `json:"order_cid"`
-	DestinationOwner    string `json:"destination_owner"`
-	DestinationDelegate string `json:"destination_delegate"`
+	OrderCID             string `json:"order_cid"`
+	SourceRedeemer       string `json:"source_redeemer"`
+	DestinationInitiator string `json:"destination_initiator"`
 }
 
 // OrderCreatedMessage represents the outgoing message when an order is created

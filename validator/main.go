@@ -1,9 +1,11 @@
 package main
 
 import (
+	"encoding/json"
 	"flag"
 	"fmt"
 	"log"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
@@ -16,6 +18,7 @@ func main() {
 		ipfsAPIURL     = flag.String("ipfs-api", "localhost:5001", "IPFS API URL")
 		orderbookKey   = flag.String("orderbook-key", "garden-orderbook", "IPNS key name for orderbook")
 		bootstrapPeers = flag.String("bootstrap-peers", "", "Comma-separated list of bootstrap peer addresses")
+		httpPort       = flag.String("http-port", "7777", "HTTP server port for API endpoints")
 	)
 	flag.Parse()
 
@@ -85,6 +88,18 @@ func main() {
 		log.Fatalf("Failed to start pubsub manager: %v", err)
 	}
 
+	// Start HTTP server for API endpoints
+	log.Printf("Starting HTTP server on port %s...", *httpPort)
+	go func() {
+		http.HandleFunc("/api/root-cid", func(w http.ResponseWriter, r *http.Request) {
+			handleRootCID(w, r, ipfsClient)
+		})
+
+		if err := http.ListenAndServe(":"+*httpPort, nil); err != nil {
+			log.Printf("HTTP server error: %v", err)
+		}
+	}()
+
 	// Print connection information
 	log.Printf("Validator peer ID: %s", pubsubManager.GetPeerID())
 	log.Printf("Validator addresses:")
@@ -105,6 +120,7 @@ func main() {
 	log.Println("  - garden_match_order")
 	log.Println("Publishing to:")
 	log.Println("  - garden_order_created")
+	log.Printf("HTTP API available at: http://localhost:%s/api/root-cid", *httpPort)
 
 	// Wait for interrupt signal
 	c := make(chan os.Signal, 1)
@@ -118,6 +134,72 @@ func main() {
 	pubsubManager.Stop()
 
 	log.Println("Validator stopped successfully")
+}
+
+// RootCIDResponse represents the response for the root CID endpoint
+type RootCIDResponse struct {
+	RootCID   string    `json:"root_cid"`
+	UpdatedAt time.Time `json:"updated_at"`
+	IPNSPath  string    `json:"ipns_path"`
+	IPFSPath  string    `json:"ipfs_path"`
+}
+
+// handleRootCID handles the /api/root-cid endpoint
+func handleRootCID(w http.ResponseWriter, r *http.Request, ipfsClient *IPFSClient) {
+	// Set CORS headers for web access
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
+	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+	w.Header().Set("Content-Type", "application/json")
+
+	// Handle preflight requests
+	if r.Method == "OPTIONS" {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+
+	// Only allow GET requests
+	if r.Method != "GET" {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	// Get the latest root CID from MFS
+	rootCID, err := ipfsClient.GetMFSCID("/orderbook")
+	if err != nil {
+		log.Printf("Failed to get root CID: %v", err)
+		http.Error(w, "Failed to get root CID", http.StatusInternalServerError)
+		return
+	}
+
+	// Get the orderbook to get the updated timestamp
+	orderbook, err := ipfsClient.GetOrderbookMFS()
+	if err != nil {
+		log.Printf("Failed to get orderbook for timestamp: %v", err)
+		// Still return the CID even if we can't get the timestamp
+		orderbook = &Orderbook{UpdatedAt: time.Now()}
+	}
+
+	// Create response
+	response := RootCIDResponse{
+		RootCID:   rootCID,
+		UpdatedAt: orderbook.UpdatedAt,
+		IPNSPath:  "/ipns/garden-orderbook",
+		IPFSPath:  fmt.Sprintf("/ipfs/%s/orders.json", rootCID),
+	}
+
+	// Marshal and send response
+	responseData, err := json.Marshal(response)
+	if err != nil {
+		log.Printf("Failed to marshal response: %v", err)
+		http.Error(w, "Failed to marshal response", http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
+	w.Write(responseData)
+
+	log.Printf("📡 [API] Root CID requested - CID: %s", rootCID)
 }
 
 // Helper function to display usage information
@@ -134,7 +216,9 @@ func displayUsage() {
 	fmt.Println("        IPNS key name for orderbook (default \"garden-orderbook\")")
 	fmt.Println("  -bootstrap-peers string")
 	fmt.Println("        Comma-separated list of bootstrap peer addresses")
+	fmt.Println("  -http-port string")
+	fmt.Println("        HTTP server port for API endpoints (default \"7777\")")
 	fmt.Println("")
 	fmt.Println("Example:")
-	fmt.Println("  ./validator -ipfs-api=localhost:5001 -orderbook-key=my-orderbook")
+	fmt.Println("  ./validator -ipfs-api=localhost:5001 -orderbook-key=my-orderbook -http-port=7777")
 }

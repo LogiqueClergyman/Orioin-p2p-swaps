@@ -377,8 +377,8 @@ func (psm *PubSubManager) processMatchOrderMessage(msg *shell.Message) {
 		return
 	}
 
-	log.Printf("📋 [ORDER_MATCH] Parsed match: OrderCID=%s, DestinationOwner=%s, DestinationDelegate=%s",
-		matchOrderMsg.OrderCID, matchOrderMsg.DestinationOwner, matchOrderMsg.DestinationDelegate)
+	log.Printf("📋 [ORDER_MATCH] Parsed match: OrderCID=%s, SourceRedeemer=%s, DestinationInitiator=%s",
+		matchOrderMsg.OrderCID, matchOrderMsg.SourceRedeemer, matchOrderMsg.DestinationInitiator)
 
 	// Validate the message
 	if err := psm.validator.ValidateMatchOrderMessage(&matchOrderMsg); err != nil {
@@ -409,6 +409,8 @@ func (psm *PubSubManager) processMatchOrderMessage(msg *shell.Message) {
 	// Update the order with match information
 	oldStatus := order.Status
 	order.Status = "matched"
+	order.SourceSwap.Redeemer = matchOrderMsg.SourceRedeemer
+	order.DestinationSwap.Initiator = matchOrderMsg.DestinationInitiator
 	log.Printf("🔄 [ORDER_MATCH] Updating order status: %s → %s", oldStatus, order.Status)
 
 	// Update the order in IPFS

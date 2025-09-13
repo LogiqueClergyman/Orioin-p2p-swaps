@@ -1,21 +1,8 @@
 import OrionLogo from "../assets/orion_logo.svg";
 import OrionTitle from "../assets/orion_title.svg";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
-import { useBitcoinWallet } from "@gardenfi/wallet-connectors";
-import { useState } from "react";
 
 export default function Navbar() {
-  const [showWallets, setShowWallets] = useState(false);
-  const {
-    availableWallets,
-    connect,
-    account,
-    isConnecting,
-    isConnected,
-    disconnect,
-    provider,
-  } = useBitcoinWallet();
-
   return (
     <nav className="w-screen h-fit absolute left-0 top-0 flex items-center justify-between p-4 z-50">
       <div className="flex items-center justify-center h-8 gap-1">
@@ -40,7 +27,7 @@ export default function Navbar() {
           }}
         />
 
-        <div className="relative">
+        {/* <div className="relative">
           {!isConnected ? (
             <button
               onClick={() => setShowWallets(!showWallets)}
@@ -79,7 +66,7 @@ export default function Navbar() {
               ))}
             </div>
           )}
-        </div>
+        </div> */}
       </div>
     </nav>
   );

@@ -8,26 +8,56 @@ interface TransactionRowProps {
   onOrderClick?: (order: SwapOrder) => void;
 }
 
-export default function TransactionRow({ tx, assets, onOrderClick }: TransactionRowProps) {
+export default function TransactionRow({
+  tx,
+  assets,
+  onOrderClick,
+}: TransactionRowProps) {
   const [sourcePrice, setSourcePrice] = useState<number>(0);
+  const [sourceDecimals, setSourceDecimals] = useState<number>(0);
   const [destPrice, setDestPrice] = useState<number>(0);
+  const [destDecimals, setDestDecimals] = useState<number>(0);
+  const [fees, setFees] = useState<number>(0);
 
-  if (tx.source_swap.initiate_tx_hash == "" && new Date(tx.created_at) > new Date(Date.now() - 1000 * 60 * 60 * 24)) {
+  if (
+    tx.source_swap.initiate_tx_hash == "" &&
+    new Date(tx.created_at) > new Date(Date.now() - 1000 * 60 * 60 * 24)
+  ) {
     tx.status = "active";
   }
 
   useEffect(() => {
     setSourcePrice(
-      parseInt(
+      parseFloat(
         assets.find((asset) => asset.id === tx.source_swap.asset_id)?.price ??
           "0"
       )
     );
     setDestPrice(
-      parseInt(
+      parseFloat(
         assets.find((asset) => asset.id === tx.destination_swap.asset_id)
           ?.price ?? "0"
       )
+    );
+    setSourceDecimals(
+      assets.find((asset) => asset.id === tx.source_swap.asset_id)?.decimals ??
+        8
+    );
+    setDestDecimals(
+      assets.find((asset) => asset.id === tx.destination_swap.asset_id)
+        ?.decimals ?? 8
+    );
+
+    console.log("tx.source_swap.amount", tx.source_swap.amount);
+    console.log("sourceDecimals", sourceDecimals);
+    console.log("sourcePrice", sourcePrice);
+    console.log(
+      "sourcePriceusd",
+      normalizeAmount(tx.source_swap.amount, sourceDecimals) * sourcePrice
+    );
+    setFees(
+      normalizeAmount(tx.destination_swap.amount, destDecimals) * sourcePrice -
+        normalizeAmount(tx.source_swap.amount, sourceDecimals) * destPrice
     );
   }, [tx.source_swap.asset_id, tx.destination_swap.asset_id, assets]);
   const getStatusBadge = (status: string) => {
@@ -68,11 +98,9 @@ export default function TransactionRow({ tx, assets, onOrderClick }: Transaction
   const isClickable = tx.status === "active";
 
   return (
-    <tr 
+    <tr
       className={`border-b border-[#333] transition-colors ${
-        isClickable 
-          ? "hover:bg-[#1a1a1a] cursor-pointer" 
-          : "hover:bg-[#0f0f0f]"
+        isClickable ? "hover:bg-[#1a1a1a] cursor-pointer" : "hover:bg-[#0f0f0f]"
       }`}
       onClick={handleClick}
     >
@@ -85,20 +113,6 @@ export default function TransactionRow({ tx, assets, onOrderClick }: Transaction
       </td>
       <td className="px-4 py-3 text-[#EFEFEF] text-sm">
         {tx.source_swap.asset_id} → {tx.destination_swap.asset_id}
-      </td>
-      <td className="px-4 py-3 text-[#EFEFEF] text-sm font-medium">
-        {(
-          normalizeAmount(
-            tx.destination_swap.amount,
-            tx.destination_swap?.decimals ?? 8
-          ) *
-            sourcePrice -
-          normalizeAmount(
-            tx.source_swap.amount,
-            tx.source_swap?.decimals ?? 8
-          ) *
-            destPrice
-        ).toString()}
       </td>
       <td className="px-4 py-3">
         {getStatusBadge(tx?.status.toLowerCase() ?? "Expired")}

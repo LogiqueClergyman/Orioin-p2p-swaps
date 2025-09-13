@@ -70,17 +70,17 @@ func (v *Validator) ValidateMatchOrderMessage(msg *MatchOrderMessage) error {
 	}
 
 	// Validate destination owner
-	if err := v.validateAddress(msg.DestinationOwner); err != nil {
+	if err := v.validateAddress(msg.SourceRedeemer); err != nil {
 		errors = append(errors, ValidationError{
-			Field:   "destination_owner",
+			Field:   "source_redeemer",
 			Message: err.Error(),
 		})
 	}
 
 	// Validate destination delegate
-	if err := v.validateAddress(msg.DestinationDelegate); err != nil {
+	if err := v.validateAddress(msg.DestinationInitiator); err != nil {
 		errors = append(errors, ValidationError{
-			Field:   "destination_delegate",
+			Field:   "destination_initiator",
 			Message: err.Error(),
 		})
 	}

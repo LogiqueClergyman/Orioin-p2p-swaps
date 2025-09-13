@@ -9,8 +9,8 @@ import {
   type AssetResponseType,
   type AssetType,
   type SwapParams,
+  type SwapOrder,
 } from "../types/primitives";
-import { type SwapOrder } from "../types/primitives";
 import { useAccount, useConnect, useWriteContract } from "wagmi";
 import { HTLC_ABI } from "../types/htlc";
 import { waitForTransactionReceipt } from "wagmi/actions";
@@ -19,6 +19,7 @@ import { useBitcoinWallet } from "@gardenfi/wallet-connectors";
 import { useOrderbook } from "../hooks/useOrderbook";
 import {
   generateSecret,
+  getSwapSecret,
   hashSecret,
   storeSwapSecret,
 } from "../utils/swap-secrets";
@@ -66,55 +67,6 @@ export default function Swap({ selectedOrder }: SwapProps) {
   const [isFromModalOpen, setIsFromModalOpen] = useState(false);
   const [isToModalOpen, setIsToModalOpen] = useState(false);
   const [isCreatingOrder, setIsCreatingOrder] = useState(false);
-  const [isUpdatingFrom, setIsUpdatingFrom] = useState(false);
-  const [isUpdatingTo, setIsUpdatingTo] = useState(false);
-
-  // Update toSwap when fromSwap changes (user edits from amount)
-  useEffect(() => {
-    if (isUpdatingTo || isUpdatingFrom) return; // Skip if we're already updating
-
-    const fromAsset = assets.find(
-      (asset) => asset.id.toLowerCase() == fromSwap.asset.id.toLowerCase()
-    );
-    const toAsset = assets.find(
-      (asset) => asset.id.toLowerCase() == toSwap.asset.id.toLowerCase()
-    );
-    if (!fromAsset || !toAsset) {
-      console.error("not found");
-      return;
-    }
-
-    const fiat = Number(fromSwap.amount) * parseFloat(fromAsset.price);
-    const target = Number(fiat) / parseFloat(toAsset?.price);
-
-    setIsUpdatingTo(true);
-    setToSwap((prev) => ({ ...prev, amount: target }));
-    setTimeout(() => setIsUpdatingTo(false), 0);
-  }, [fromSwap.amount, fromSwap.asset.id, assets]);
-
-  // Update fromSwap when toSwap changes (user edits to amount)
-  useEffect(() => {
-    if (isUpdatingFrom || isUpdatingTo) return; // Skip if we're already updating
-
-    const fromAsset = assets.find(
-      (asset) => asset.id.toLowerCase() == fromSwap.asset.id.toLowerCase()
-    );
-    const toAsset = assets.find(
-      (asset) => asset.id.toLowerCase() == toSwap.asset.id.toLowerCase()
-    );
-    if (!fromAsset || !toAsset) {
-      console.error("not found");
-      return;
-    }
-
-    const fiat = Number(toSwap.amount) * parseFloat(toAsset.price);
-    const target = Number(fiat) / parseFloat(fromAsset?.price);
-
-    setIsUpdatingFrom(true);
-    setFromSwap((prev) => ({ ...prev, amount: target }));
-    setTimeout(() => setIsUpdatingFrom(false), 0);
-  }, [toSwap.amount, toSwap.asset.id, assets]);
-
   const [isMatchingOrder, setIsMatchingOrder] = useState(false);
   useEffect(() => {
     const fetchAndSetAssets = async () => {
@@ -149,97 +101,37 @@ export default function Swap({ selectedOrder }: SwapProps) {
   // Determine if we should show matching mode
   const isMatchingMode = selectedOrder && !isUserInitiator;
 
-  // Debug logging
-  useEffect(() => {
-    console.log("🔍 Swap Component Debug:", {
-      selectedOrder: selectedOrder ? "present" : "missing",
-      address,
-      isUserInitiator,
-      isMatchingMode,
-      orderStatus: selectedOrder?.status,
-      fromSwapAmount: fromSwap.amount,
-      toSwapAmount: toSwap.amount,
-      isConnected,
-      chainId,
-      isChainSupported: isChainSupported(chainId || 0),
-    });
-  }, [
-    selectedOrder,
-    address,
-    isUserInitiator,
-    isMatchingMode,
-    fromSwap.amount,
-    toSwap.amount,
-    isConnected,
-    chainId,
-  ]);
-
   // Update swap parameters when selectedOrder changes
   useEffect(() => {
-    console.log("🔄 Swap parameters useEffect triggered:", {
-      selectedOrder: selectedOrder ? "present" : "missing",
-      isMatchingMode,
-      assetsLength: assets.length,
-      assetsLoaded: assets.length > 1,
-    });
-
-    if (selectedOrder && isMatchingMode && assets.length > 1) {
-      console.log("Setting fromSwap and toSwap for matching mode");
-      // For matching mode, show the order details as they are:
-      // - fromSwap shows what the original initiator will pay (source_swap)
-      // - toSwap shows what the original initiator will receive (destination_swap)
-
-      console.log("Looking for assets:", {
-        sourceAssetId: selectedOrder.source_swap.asset_id,
-        destinationAssetId: selectedOrder.destination_swap.asset_id,
-        availableAssets: assets.map((a) => a.id),
-      });
+    if (selectedOrder && isMatchingMode) {
+      // For matching mode, reverse the display:
+      // - fromSwap shows what the user will pay (destination_swap becomes source)
+      // - toSwap shows what the user will receive (source_swap becomes destination)
 
       // Find assets by ID
-      const sourceAsset = assets.find(
-        (asset) => asset.id === selectedOrder.source_swap.asset_id
-      );
       const destinationAsset = assets.find(
         (asset) => asset.id === selectedOrder.destination_swap.asset_id
       );
+      const sourceAsset = assets.find(
+        (asset) => asset.id === selectedOrder.source_swap.asset_id
+      );
 
-      console.log("Found assets:", {
-        sourceAsset: sourceAsset ? "found" : "not found",
-        destinationAsset: destinationAsset ? "found" : "not found",
-      });
-
-      if (sourceAsset && destinationAsset) {
-        const sourceAmount =
-          parseFloat(selectedOrder.source_swap.amount) /
-          Math.pow(10, sourceAsset.decimals);
-        const destinationAmount =
-          parseFloat(selectedOrder.destination_swap.amount) /
-          Math.pow(10, destinationAsset.decimals);
-
-        console.log("sourceAmount", sourceAmount);
-        console.log("destinationAmount", destinationAmount);
-
-        console.log("Setting swap parameters:", {
-          sourceAmount,
-          destinationAmount,
-          sourceAsset: sourceAsset.id,
-          destinationAsset: destinationAsset.id,
-        });
-
+      if (destinationAsset && sourceAsset) {
         setFromSwap({
-          asset: sourceAsset,
-          amount: sourceAmount,
+          asset: destinationAsset,
+          amount:
+            parseFloat(selectedOrder.destination_swap.amount) /
+            Math.pow(10, selectedOrder.destination_swap.decimals),
         });
         setToSwap({
-          asset: destinationAsset,
-          amount: destinationAmount,
+          asset: sourceAsset,
+          amount:
+            parseFloat(selectedOrder.source_swap.amount) /
+            Math.pow(10, selectedOrder.source_swap.decimals),
         });
-      } else {
-        console.log("❌ Could not find required assets for matching mode");
       }
     } else if (!selectedOrder) {
       // Reset to default when no order is selected
-      console.log("Resetting to default");
       setFromSwap({
         asset: defaultAsset,
         amount: 0,
@@ -248,8 +140,6 @@ export default function Swap({ selectedOrder }: SwapProps) {
         asset: defaultToAsset,
         amount: 0,
       });
-    } else if (selectedOrder && isMatchingMode && assets.length <= 1) {
-      console.log("⏳ Waiting for assets to load before setting matching mode");
     }
   }, [selectedOrder, isMatchingMode, assets]);
 
@@ -293,6 +183,53 @@ export default function Swap({ selectedOrder }: SwapProps) {
   const handleCloseToModal = () => {
     setIsToModalOpen(false);
   };
+
+  const [isUpdatingFrom, setIsUpdatingFrom] = useState(false);
+  const [isUpdatingTo, setIsUpdatingTo] = useState(false);
+
+  useEffect(() => {
+    if (isUpdatingTo || isUpdatingFrom) return; // Skip if we're already updating
+
+    const fromAsset = assets.find(
+      (asset) => asset.id.toLowerCase() == fromSwap.asset.id.toLowerCase()
+    );
+    const toAsset = assets.find(
+      (asset) => asset.id.toLowerCase() == toSwap.asset.id.toLowerCase()
+    );
+    if (!fromAsset || !toAsset) {
+      console.error("not found");
+      return;
+    }
+
+    const fiat = Number(fromSwap.amount) * parseFloat(fromAsset.price);
+    const target = Number(fiat) / parseFloat(toAsset?.price);
+
+    setIsUpdatingTo(true);
+    setToSwap((prev) => ({ ...prev, amount: target }));
+    setTimeout(() => setIsUpdatingTo(false), 0);
+  }, [fromSwap, assets]);
+
+  useEffect(() => {
+    if (isUpdatingTo || isUpdatingFrom) return; // Skip if we're already updating
+
+    const fromAsset = assets.find(
+      (asset) => asset.id.toLowerCase() == fromSwap.asset.id.toLowerCase()
+    );
+    const toAsset = assets.find(
+      (asset) => asset.id.toLowerCase() == toSwap.asset.id.toLowerCase()
+    );
+    if (!fromAsset || !toAsset) {
+      console.error("not found");
+      return;
+    }
+
+    const fiat = Number(toSwap.amount) * parseFloat(toAsset.price);
+    const target = Number(fiat) / parseFloat(fromAsset?.price);
+
+    setIsUpdatingFrom(true);
+    setFromSwap((prev) => ({ ...prev, amount: target }));
+    setTimeout(() => setIsUpdatingFrom(false), 0);
+  }, [toSwap, assets]);
 
   const handleMatchOrder = async () => {
     if (!isConnected || !address || !chainId || !selectedOrder) {
@@ -429,28 +366,38 @@ export default function Swap({ selectedOrder }: SwapProps) {
     }
   };
 
-  const initiate = async () => {
+  const initiate = async (order: SwapOrder) => {
     try {
       const tx = await writeContractAsync({
         abi: HTLC_ABI,
         functionName: "initiate",
-        address: "0x123",
-        chainId: 123,
-        args: ["0x123", 123, 100, "0x123"],
+        address: order.source_swap.asset as `0x${string}`,
+        chainId: Number(order.source_swap.chain.split(":")[1]),
+        args: [
+          order.source_swap.redeemer,
+          order.source_swap.timelock,
+          order.source_swap.amount,
+          order.source_swap.secret_hash,
+        ],
       });
       await waitForTransactionReceipt(config, { hash: tx });
     } catch (error) {
       console.error(error);
     }
   };
-  const redeem = async () => {
+  const redeem = async (order: SwapOrder) => {
+    const swapSecret = getSwapSecret(order.create_id);
+    if (!swapSecret) {
+      console.error("Secret not found for order:", order.create_id);
+      return;
+    }
     try {
       const tx = await writeContractAsync({
         abi: HTLC_ABI,
         functionName: "redeem",
-        address: "0x123",
-        chainId: 123,
-        args: ["0x123", "0x123"],
+        address: order.destination_swap.asset as `0x${string}`,
+        chainId: Number(order.destination_swap.chain.split(":")[1]),
+        args: [order.create_id, `$0x{swapSecret.secret}`],
       });
       await waitForTransactionReceipt(config, { hash: tx });
     } catch (error) {
@@ -466,7 +413,7 @@ export default function Swap({ selectedOrder }: SwapProps) {
             {...fromSwap}
             onAmountChange={isMatchingMode ? undefined : handleFromAmountChange}
             onAssetClick={isMatchingMode ? undefined : handleOpenFromModal}
-            label={isMatchingMode ? "You receive" : "You pay"}
+            label="You pay"
           />
         )}
         <img alt="arrow" src={ArrowLogo} />
@@ -475,7 +422,7 @@ export default function Swap({ selectedOrder }: SwapProps) {
             {...toSwap}
             onAmountChange={isMatchingMode ? undefined : handleToAmountChange}
             onAssetClick={isMatchingMode ? undefined : handleOpenToModal}
-            label={isMatchingMode ? "You pay" : "You receive"}
+            label="You receive"
           />
         )}
         <button
@@ -496,7 +443,7 @@ export default function Swap({ selectedOrder }: SwapProps) {
             isMatchingOrder ||
             orderbookLoading ||
             !isChainSupported(chainId || 0) ||
-            (!isMatchingMode && (fromSwap.amount <= 0 || toSwap.amount <= 0))
+            (isMatchingMode && (fromSwap.amount <= 0 || toSwap.amount <= 0))
           }
           onClick={isMatchingMode ? handleMatchOrder : handleButtonClick}
           title={
@@ -510,7 +457,7 @@ export default function Swap({ selectedOrder }: SwapProps) {
               ? "Matching order..."
               : orderbookLoading
               ? "Loading orderbook..."
-              : !isMatchingMode && (fromSwap.amount <= 0 || toSwap.amount <= 0)
+              : isMatchingMode && (fromSwap.amount <= 0 || toSwap.amount <= 0)
               ? "Please enter valid amounts"
               : ""
           }
