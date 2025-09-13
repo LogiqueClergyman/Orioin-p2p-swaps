@@ -19,6 +19,7 @@ import { useBitcoinWallet } from "@gardenfi/wallet-connectors";
 import { useOrderbook } from "../hooks/useOrderbook";
 import {
   generateSecret,
+  getSwapSecret,
   hashSecret,
   storeSwapSecret,
 } from "../utils/swap-secrets";
@@ -429,28 +430,38 @@ export default function Swap({ selectedOrder }: SwapProps) {
     }
   };
 
-  const initiate = async () => {
+  const initiate = async (order: SwapOrder) => {
     try {
       const tx = await writeContractAsync({
         abi: HTLC_ABI,
         functionName: "initiate",
-        address: "0x123",
-        chainId: 123,
-        args: ["0x123", 123, 100, "0x123"],
+        address: order.source_swap.asset as `0x${string}`,
+        chainId: Number(order.source_swap.chain.split(":")[1]),
+        args: [
+          order.source_swap.redeemer,
+          order.source_swap.timelock,
+          order.source_swap.amount,
+          order.source_swap.secret_hash,
+        ],
       });
       await waitForTransactionReceipt(config, { hash: tx });
     } catch (error) {
       console.error(error);
     }
   };
-  const redeem = async () => {
+  const redeem = async (order: SwapOrder) => {
+    const swapSecret = getSwapSecret(order.create_id);
+    if (!swapSecret) {
+      console.error("Secret not found for order:", order.create_id);
+      return;
+    }
     try {
       const tx = await writeContractAsync({
         abi: HTLC_ABI,
         functionName: "redeem",
-        address: "0x123",
-        chainId: 123,
-        args: ["0x123", "0x123"],
+        address: order.destination_swap.asset as `0x${string}`,
+        chainId: Number(order.destination_swap.chain.split(":")[1]),
+        args: [order.create_id, `$0x{swapSecret.secret}`],
       });
       await waitForTransactionReceipt(config, { hash: tx });
     } catch (error) {
