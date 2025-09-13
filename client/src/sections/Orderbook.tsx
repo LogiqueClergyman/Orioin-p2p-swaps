@@ -112,9 +112,6 @@ export default function Orderbook({ onOrderClick }: OrderbookProps) {
                 Assets
               </th>
               <th className="px-4 py-3 text-left text-[#EFEFEF] text-sm font-medium">
-                fees
-              </th>
-              <th className="px-4 py-3 text-left text-[#EFEFEF] text-sm font-medium">
                 Status
               </th>
             </tr>
@@ -122,13 +119,23 @@ export default function Orderbook({ onOrderClick }: OrderbookProps) {
           {showOpenOrders ? (
             <tbody className="bg-[#0a0a0a] overflow-y-auto">
               {orders.map((tx, index) => (
-                <TransactionRow key={index} tx={tx} assets={assets} onOrderClick={onOrderClick} />
+                <TransactionRow
+                  key={index}
+                  tx={tx}
+                  assets={assets}
+                  onOrderClick={onOrderClick}
+                />
               ))}
             </tbody>
           ) : (
             <tbody className="bg-[#0a0a0a] overflow-y-auto">
               {userOrders.map((tx, index) => (
-                <TransactionRow key={index} tx={tx} assets={assets} onOrderClick={onOrderClick} />
+                <TransactionRow
+                  key={index}
+                  tx={tx}
+                  assets={assets}
+                  onOrderClick={onOrderClick}
+                />
               ))}
             </tbody>
           )}

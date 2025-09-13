@@ -48,15 +48,17 @@ export default function TransactionRow({
         ?.decimals ?? 8
     );
 
-    console.log("tx.source_swap.amount", tx.source_swap.amount)
-    console.log("sourceDecimals", sourceDecimals)
-    console.log("sourcePrice", sourcePrice)
-    console.log("sourcePriceusd", normalizeAmount(tx.source_swap.amount, sourceDecimals) * sourcePrice)
+    console.log("tx.source_swap.amount", tx.source_swap.amount);
+    console.log("sourceDecimals", sourceDecimals);
+    console.log("sourcePrice", sourcePrice);
+    console.log(
+      "sourcePriceusd",
+      normalizeAmount(tx.source_swap.amount, sourceDecimals) * sourcePrice
+    );
     setFees(
       normalizeAmount(tx.destination_swap.amount, destDecimals) * sourcePrice -
         normalizeAmount(tx.source_swap.amount, sourceDecimals) * destPrice
     );
-
   }, [tx.source_swap.asset_id, tx.destination_swap.asset_id, assets]);
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -111,9 +113,6 @@ export default function TransactionRow({
       </td>
       <td className="px-4 py-3 text-[#EFEFEF] text-sm">
         {tx.source_swap.asset_id} → {tx.destination_swap.asset_id}
-      </td>
-      <td className="px-4 py-3 text-[#EFEFEF] text-sm font-medium">
-        {fees}
       </td>
       <td className="px-4 py-3">
         {getStatusBadge(tx?.status.toLowerCase() ?? "Expired")}
