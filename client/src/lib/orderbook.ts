@@ -1,5 +1,14 @@
 import { PubSubService } from "./pubsub";
 import { ipnsService } from "./ipns-service";
+import { IPFSService } from "./ipfs";
+import {
+  addOrderToTracking,
+  updateOrderWithSourceInit,
+  updateOrderWithDestinationInit,
+  updateOrderWithSourceRedeem,
+  updateOrderWithDestinationRedeem,
+  getOrderTracking,
+} from "../utils/order-tracking";
 import {
   type Order,
   type Swap,
@@ -7,7 +16,11 @@ import {
   type MatchRequestMessage,
   type OrderMatchedMessage,
   type DestinationSwapInitMessage,
-  type DestinationRedeemMessage,
+  type DestinationRedeemUpdateMessage,
+  type GardenMatchOrderMessage,
+  type SourceInitMessage,
+  type DestinationInitMessage,
+  type SourceRedeemMessage,
   TOPICS,
 } from "../types/messages";
 
@@ -31,14 +44,16 @@ function generateOrderId(): string {
 
 export class OrderbookService {
   private pubsub: PubSubService;
+  private ipfs: IPFSService;
   private orders: Map<string, Order> = new Map();
   private swaps: Map<string, Swap> = new Map();
   private openOrders: Map<string, Order> = new Map(); // Orders from other peers
   private matchRequests: Map<string, MatchRequestMessage> = new Map();
   private peerId: string = "";
 
-  constructor(pubsub: PubSubService) {
+  constructor(pubsub: PubSubService, ipfs: IPFSService) {
     this.pubsub = pubsub;
+    this.ipfs = ipfs;
     this.peerId = pubsub.getPeerId();
     this.setupMessageHandlers();
   }
@@ -237,10 +252,36 @@ export class OrderbookService {
     );
 
     // Handle destination redeem
-    this.pubsub.onMessage<DestinationRedeemMessage>(
-      "destination_redeem",
+    this.pubsub.onMessage<DestinationRedeemUpdateMessage>(
+      "destination_redeem_update",
       (message) => {
         this.handleDestinationRedeem(message);
+      }
+    );
+
+    // Handle source init
+    this.pubsub.onMessage<SourceInitMessage>("source_init", (message) => {
+      this.handleSourceInit(message);
+    });
+
+    // Handle destination init
+    this.pubsub.onMessage<DestinationInitMessage>(
+      "destination_init",
+      (message) => {
+        this.handleDestinationInit(message);
+      }
+    );
+
+    // Handle source redeem
+    this.pubsub.onMessage<SourceRedeemMessage>("source_redeem", (message) => {
+      this.handleSourceRedeem(message);
+    });
+
+    // Handle garden order matched
+    this.pubsub.onMessage<OrderMatchedMessage>(
+      "garden_order_matched",
+      (message) => {
+        this.handleOrderMatched(message);
       }
     );
   }
@@ -525,76 +566,6 @@ export class OrderbookService {
     );
   }
 
-  // Handle incoming order match
-  private handleOrderMatched(message: OrderMatchedMessage): void {
-    const { match } = message;
-
-    // Update the matched order
-    const order = this.orders.get(match.orderId);
-    if (order) {
-      order.status = "matched";
-      order.matchedWith = match.matchedOrderId;
-      this.orders.set(match.orderId, order);
-
-      console.log(
-        `Order ${match.orderId} matched with ${match.matchedOrderId}`
-      );
-
-      // Initiate swap if this is our order
-      if (order.maker === this.peerId) {
-        this.initiateSwap(order, match);
-      }
-    }
-  }
-
-  // Initiate a swap
-  private async initiateSwap(
-    order: Order,
-    match: OrderMatchedMessage["match"]
-  ): Promise<void> {
-    const swapId = generateOrderId();
-    const secret = this.generateSecret();
-    const hashLock = await this.hashSecret(secret);
-
-    const swap: Swap = {
-      id: swapId,
-      orderId: order.id,
-      maker: order.maker,
-      taker: match.taker,
-      amount: match.amount,
-      price: order.price,
-      status: "initiated",
-      createdAt: Date.now(),
-      create_id: generateOrderId(),
-      source_swap: order.source_swap || ({} as SwapData),
-      destination_swap: order.destination_swap || ({} as SwapData),
-    };
-
-    // Store swap locally
-    this.swaps.set(swapId, swap);
-
-    // Update order status
-    order.status = "swapping";
-    this.orders.set(order.id, order);
-
-    // Publish source swap init
-    await this.pubsub.publishSourceSwapInit(
-      {
-        id: swapId,
-        orderId: order.id,
-        amount: match.amount,
-        asset: order.pair.split("/")[0], // Extract base asset
-        destination: match.taker,
-        hashLock,
-        timeLock: Date.now() + 3600000, // 1 hour
-        initiator: this.peerId,
-      },
-      this.peerId
-    );
-
-    console.log(`Initiated swap: ${swapId}`);
-  }
-
   // Handle destination swap init
   private handleDestinationSwapInit(message: DestinationSwapInitMessage): void {
     const { swap } = message;
@@ -619,16 +590,28 @@ export class OrderbookService {
   }
 
   // Handle destination redeem
-  private handleDestinationRedeem(message: DestinationRedeemMessage): void {
+  private handleDestinationRedeem(
+    message: DestinationRedeemUpdateMessage
+  ): void {
     const { redeem } = message;
-    const swap = this.swaps.get(redeem.swapId);
+
+    // Update order tracking with destination redeem CID
+    updateOrderWithDestinationRedeem(
+      redeem.create_id,
+      redeem.destination_redeem_cid
+    );
+
+    // Find swap by create_id since the new message structure doesn't have swapId
+    const swap = Array.from(this.swaps.values()).find(
+      (s) => s.orderId === redeem.create_id
+    );
 
     if (swap) {
       // Verify the secret matches the hash lock
       this.verifySecret(redeem.secret, "").then((isValid) => {
         if (isValid) {
           swap.status = "redeemed";
-          this.swaps.set(redeem.swapId, swap);
+          this.swaps.set(swap.id, swap);
 
           // Update associated order
           const order = this.orders.get(swap.orderId);
@@ -637,12 +620,118 @@ export class OrderbookService {
             this.orders.set(swap.orderId, order);
           }
 
-          console.log(`Swap ${redeem.swapId} redeemed successfully`);
+          console.log(`Swap ${swap.id} redeemed successfully`);
         } else {
-          console.error(`Invalid secret for swap ${redeem.swapId}`);
+          console.error(`Invalid secret for swap ${swap.id}`);
         }
       });
     }
+
+    console.log(
+      `📥 Received destination redeem for order: ${redeem.create_id}`
+    );
+    console.log(`📋 Destination redeem CID: ${redeem.destination_redeem_cid}`);
+  }
+
+  // Handle source init
+  private handleSourceInit(message: SourceInitMessage): void {
+    const { init } = message;
+
+    // Update order tracking with source init CID
+    updateOrderWithSourceInit(init.create_id, init.source_init_cid);
+
+    console.log(`📥 Received source init for order: ${init.create_id}`);
+    console.log(`📋 Source init CID: ${init.source_init_cid}`);
+  }
+
+  // Handle destination init
+  private handleDestinationInit(message: DestinationInitMessage): void {
+    const { init } = message;
+
+    // Update order tracking with destination init CID
+    updateOrderWithDestinationInit(init.create_id, init.destination_init_cid);
+
+    console.log(`📥 Received destination init for order: ${init.create_id}`);
+    console.log(`📋 Destination init CID: ${init.destination_init_cid}`);
+  }
+
+  // Handle source redeem
+  private handleSourceRedeem(message: SourceRedeemMessage): void {
+    const { redeem } = message;
+
+    // Update order tracking with source redeem CID
+    updateOrderWithSourceRedeem(redeem.create_id, redeem.source_redeem_cid);
+
+    console.log(`📥 Received source redeem for order: ${redeem.create_id}`);
+    console.log(`📋 Source redeem CID: ${redeem.source_redeem_cid}`);
+  }
+
+  // Handle order matched
+  private async handleOrderMatched(
+    message: OrderMatchedMessage
+  ): Promise<void> {
+    const { match } = message;
+    let orderData: any = null;
+    try {
+      console.log(
+        `📥 Received order matched message for order: ${match.create_id}`
+      );
+      console.log(`📋 Order CID: ${match.order_cid}`);
+      console.log(`📋 Source Initiator: ${match.source_initiator}`);
+      console.log(`📋 Destination Initiator: ${match.destination_initiator}`);
+      try {
+        const orderResponse = await fetch(
+          `http://10.67.22.68:5001/api/v0/cat?arg=${match.order_cid}&encoding=json`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Accept: "application/json",
+            },
+            mode: "cors",
+          }
+        );
+        
+        if (orderResponse.ok) {
+          orderData = await orderResponse.json();
+          console.log(orderData);
+        } else {
+          console.log(`❌ Failed to fetch order ${match.order_cid}:`, orderResponse.status);
+        }
+      } catch (orderError) {
+        console.log(`❌ Error fetching order ${match.order_cid}:`, orderError);
+      }
+
+      console.log(`📥 Retrieved order data from IPFS:`, orderData);
+
+      // Check if current wallet address matches the source initiator
+      // We need to get the current wallet address from the context
+      // For now, we'll emit an event that the Swap component can listen to
+      this.emitOrderMatchedEvent({
+        orderData,
+        sourceInitiator: match.source_initiator,
+        destinationInitiator: match.destination_initiator,
+        createId: match.create_id,
+        orderCid: match.order_cid,
+      });
+    } catch (error) {
+      console.error("Failed to handle order matched:", error);
+    }
+  }
+
+  // Emit order matched event for components to listen to
+  private emitOrderMatchedEvent(data: {
+    orderData: any;
+    sourceInitiator: string;
+    destinationInitiator: string;
+    createId: string;
+    orderCid: string;
+  }): void {
+    // Create a custom event that components can listen to
+    const event = new CustomEvent("orderMatched", {
+      detail: data,
+    });
+    window.dispatchEvent(event);
   }
 
   // Redeem a swap (publish the secret)
@@ -688,6 +777,217 @@ export class OrderbookService {
   ): Promise<boolean> {
     const computedHash = await this.hashSecret(secret);
     return computedHash === hashLock;
+  }
+
+  // Match an order
+  async matchOrder(order: any, userAddress: string): Promise<void> {
+    try {
+      // Store the order's create_id for tracking
+      if (order.create_id) {
+        addOrderToTracking(order.create_id);
+        console.log(
+          `📝 Stored order create_id for tracking: ${order.create_id}`
+        );
+      }
+
+      // Create the match order message
+      const matchMessage: GardenMatchOrderMessage = {
+        id: generateOrderId(),
+        timestamp: Date.now(),
+        sender: this.peerId,
+        type: "garden_match_order",
+        match: {
+          order_cid: order.cid,
+          source_redeemer: order.source_swap.redeemer || userAddress,
+          destination_initiator:
+            order.destination_swap.initiator || userAddress,
+        },
+      };
+
+      // Publish the match order message
+      await this.pubsub.publish(TOPICS.GARDEN_MATCH_ORDER, matchMessage.match);
+
+      console.log(`📤 Published match order message for order: ${order.cid}`);
+      console.log(`📋 Match order data:`, matchMessage.match);
+    } catch (error) {
+      console.error("Failed to publish match order:", error);
+      throw error;
+    }
+  }
+
+  // Source swap initiation
+  async sourceInit(params: {
+    oldCid: string;
+    createId: string;
+    txHash: string;
+    blockNumber: string;
+    timestamp: string;
+    sourceInitCid?: string; // Made optional since we'll generate it
+  }): Promise<void> {
+    try {
+      // Create the message first without the source_init_cid
+      const message: SourceInitMessage = {
+        id: generateOrderId(),
+        timestamp: Date.now(),
+        sender: this.peerId,
+        type: "source_init",
+        init: {
+          old_cid: params.oldCid,
+          create_id: params.createId,
+          tx_hash: params.txHash,
+          block_number: params.blockNumber,
+          timestamp: params.timestamp,
+          source_init_cid: "", // Will be updated after IPFS upload
+        },
+      };
+
+      // Upload message to IPFS to get the CID
+      const messageJson = JSON.stringify(message);
+      const sourceInitCid = await this.ipfs.add(messageJson);
+
+      // Update the message with the actual CID
+      message.init.source_init_cid = sourceInitCid;
+
+      // Now publish the message with the correct CID
+      await this.pubsub.publish(TOPICS.SOURCE_INIT, message);
+      console.log(
+        `📤 Published source init message for order: ${params.createId}`
+      );
+      console.log(`📋 Source init CID: ${sourceInitCid}`);
+    } catch (error) {
+      console.error("Failed to publish source init:", error);
+      throw error;
+    }
+  }
+
+  // Destination swap initiation
+  async destinationInit(params: {
+    oldCid: string;
+    createId: string;
+    txHash: string;
+    blockNumber: string;
+    timestamp: string;
+    destinationInitCid?: string; // Made optional since we'll generate it
+  }): Promise<void> {
+    try {
+      // Get the source_init_cid from local storage using the create_id
+      const orderTracking = getOrderTracking(params.createId);
+      if (!orderTracking || !orderTracking.sourceInitCid) {
+        throw new Error(
+          `No source_init_cid found for order ${params.createId} in local storage`
+        );
+      }
+
+      // Create the message first without the destination_init_cid
+      const message: DestinationInitMessage = {
+        id: generateOrderId(),
+        timestamp: Date.now(),
+        sender: this.peerId,
+        type: "destination_init",
+        init: {
+          old_cid: params.oldCid,
+          create_id: params.createId,
+          tx_hash: params.txHash,
+          block_number: params.blockNumber,
+          timestamp: params.timestamp,
+          source_init_cid: orderTracking.sourceInitCid,
+          destination_init_cid: "", // Will be updated after IPFS upload
+        },
+      };
+
+      // Upload message to IPFS to get the CID
+      const messageJson = JSON.stringify(message);
+      const destinationInitCid = await this.ipfs.add(messageJson);
+
+      // Update the message with the actual CID
+      message.init.destination_init_cid = destinationInitCid;
+
+      // Now publish the message with the correct CID
+      await this.pubsub.publish(TOPICS.DESTINATION_INIT, message);
+      console.log(
+        `📤 Published destination init message for order: ${params.createId}`
+      );
+      console.log(`📋 Destination init CID: ${destinationInitCid}`);
+    } catch (error) {
+      console.error("Failed to publish destination init:", error);
+      throw error;
+    }
+  }
+
+  // Source swap redemption
+  async sourceRedeem(params: {
+    oldCid: string;
+    createId: string;
+    txHash: string;
+    blockNumber: string;
+    timestamp: string;
+    secret: string;
+    sourceRedeemCid: string;
+  }): Promise<void> {
+    try {
+      const message: SourceRedeemMessage = {
+        id: generateOrderId(),
+        timestamp: Date.now(),
+        sender: this.peerId,
+        type: "source_redeem",
+        redeem: {
+          old_cid: params.oldCid,
+          create_id: params.createId,
+          tx_hash: params.txHash,
+          block_number: params.blockNumber,
+          timestamp: params.timestamp,
+          secret: params.secret,
+          source_redeem_cid: params.sourceRedeemCid,
+        },
+      };
+
+      await this.pubsub.publish(TOPICS.SOURCE_REDEEM, message);
+      console.log(
+        `📤 Published source redeem message for order: ${params.createId}`
+      );
+    } catch (error) {
+      console.error("Failed to publish source redeem:", error);
+      throw error;
+    }
+  }
+
+  // Destination swap redemption
+  async destinationRedeem(params: {
+    oldCid: string;
+    createId: string;
+    txHash: string;
+    blockNumber: string;
+    timestamp: string;
+    secret: string;
+    destinationInitCid: string;
+    destinationRedeemCid: string;
+  }): Promise<void> {
+    try {
+      const message: DestinationRedeemUpdateMessage = {
+        id: generateOrderId(),
+        timestamp: Date.now(),
+        sender: this.peerId,
+        type: "destination_redeem_update",
+        redeem: {
+          old_cid: params.oldCid,
+          create_id: params.createId,
+          tx_hash: params.txHash,
+          block_number: params.blockNumber,
+          timestamp: params.timestamp,
+          secret: params.secret,
+          destination_init_cid: params.destinationInitCid,
+          destination_redeem_cid: params.destinationRedeemCid,
+        },
+      };
+
+      await this.pubsub.publish(TOPICS.DESTINATION_REDEEM_UPDATE, message);
+      console.log(
+        `📤 Published destination redeem message for order: ${params.createId}`
+      );
+    } catch (error) {
+      console.error("Failed to publish destination redeem:", error);
+      throw error;
+    }
   }
 
   // Getters
@@ -738,7 +1038,7 @@ export class OrderbookService {
     // Unsubscribe from all topics
     await this.pubsub.unsubscribe(TOPICS.GARDEN_CREATE_ORDER);
     await this.pubsub.unsubscribe(TOPICS.MATCH_REQUEST);
-    await this.pubsub.unsubscribe(TOPICS.GARDEN_ORDER_MATCHED);
+    await this.pubsub.unsubscribe(TOPICS.GARDEN_MATCH_ORDER);
     await this.pubsub.unsubscribe(TOPICS.DESTINATION_SWAP_INIT);
     await this.pubsub.unsubscribe(TOPICS.DESTINATION_REDEEM);
 

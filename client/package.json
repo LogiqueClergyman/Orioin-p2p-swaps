@@ -19,6 +19,8 @@
     "@gardenfi/react-hooks": "2.5.3",
     "@gardenfi/utils": "2.5.3",
     "@gardenfi/wallet-connectors": "2.3.6-beta.5",
+    "@helia/strings": "^4.1.0",
+    "@helia/unixfs": "^5.1.0",
     "@libp2p/bootstrap": "^11.0.47",
     "@libp2p/identify": "^3.0.39",
     "@libp2p/ping": "^2.0.37",

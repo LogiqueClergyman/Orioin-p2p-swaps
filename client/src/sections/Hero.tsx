@@ -2,13 +2,29 @@ import Orderbook from "./Orderbook";
 import Swap from "./Swap";
 import type { SwapOrder } from "../types/primitives";
 import { useState } from "react";
+import { useOrderbook } from "../hooks/useOrderbook";
+import { useAccount } from "wagmi";
 
 export default function Hero() {
-  const [selectedOrder, setSelectedOrder] = useState<SwapOrder | undefined>(undefined);
+  const [selectedOrder, setSelectedOrder] = useState<SwapOrder | undefined>(
+    undefined
+  );
+  const { matchOrder } = useOrderbook();
+  const { address } = useAccount();
 
-  const handleOrderClick = (order: SwapOrder) => {
+  const handleOrderClick = async (order: any) => {
     console.log("Order clicked in Hero:", order);
     setSelectedOrder(order);
+
+    // Broadcast match order event
+    if (address) {
+      try {
+        await matchOrder(order, address);
+        console.log("✅ Match order broadcasted successfully");
+      } catch (error) {
+        console.error("❌ Failed to broadcast match order:", error);
+      }
+    }
   };
 
   return (

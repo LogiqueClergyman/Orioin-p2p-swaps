@@ -34,13 +34,11 @@ export interface MatchRequestMessage extends BaseMessage {
 export interface OrderMatchedMessage extends BaseMessage {
   type: "garden_order_matched";
   match: {
-    orderId: string;
-    matchedOrderId: string;
-    amount: number;
-    price: number;
-    taker: string; // peer ID of the taker
-    maker: string; // peer ID of the maker
-    matchRequestId?: string; // ID of the original match request
+    timestamp: string;
+    create_id: string;
+    order_cid: string;
+    source_initiator: string;
+    destination_initiator: string;
   };
 }
 
@@ -82,6 +80,67 @@ export interface DestinationRedeemMessage extends BaseMessage {
   };
 }
 
+export interface GardenMatchOrderMessage extends BaseMessage {
+  type: "garden_match_order";
+  match: {
+    order_cid: string;
+    source_redeemer: string;
+    destination_initiator: string;
+  };
+}
+
+export interface SourceInitMessage extends BaseMessage {
+  type: "source_init";
+  init: {
+    old_cid: string;
+    create_id: string;
+    tx_hash: string;
+    block_number: string;
+    timestamp: string;
+    source_init_cid: string;
+  };
+}
+
+export interface DestinationInitMessage extends BaseMessage {
+  type: "destination_init";
+  init: {
+    old_cid: string;
+    create_id: string;
+    tx_hash: string;
+    block_number: string;
+    timestamp: string;
+    source_init_cid: string;
+    destination_init_cid: string;
+  };
+}
+
+export interface SourceRedeemMessage extends BaseMessage {
+  type: "source_redeem";
+  redeem: {
+    old_cid: string;
+    create_id: string;
+    tx_hash: string;
+    block_number: string;
+    timestamp: string;
+    secret: string;
+    source_redeem_cid: string;
+  };
+}
+
+export interface DestinationRedeemUpdateMessage extends BaseMessage {
+  type: "destination_redeem_update";
+  redeem: {
+    old_cid: string;
+    create_id: string;
+    tx_hash: string;
+    block_number: string;
+    timestamp: string;
+    secret: string;
+    destination_init_cid: string;
+    destination_redeem_cid: string;
+  };
+}
+
 // Union type for all possible messages
 export type OrderbookMessage =
   | CreateOrderMessage
@@ -89,16 +148,26 @@ export type OrderbookMessage =
   | OrderMatchedMessage
   | SourceSwapInitMessage
   | DestinationSwapInitMessage
-  | DestinationRedeemMessage;
+  | DestinationRedeemMessage
+  | GardenMatchOrderMessage
+  | SourceInitMessage
+  | DestinationInitMessage
+  | SourceRedeemMessage
+  | DestinationRedeemUpdateMessage;
 
 // Topic names
 export const TOPICS = {
   GARDEN_CREATE_ORDER: "garden_create_order",
   MATCH_REQUEST: "match_request",
   GARDEN_ORDER_MATCHED: "garden_order_matched",
+  GARDEN_MATCH_ORDER: "garden_match_order",
   SOURCE_SWAP_INIT: "source_swap_init",
   DESTINATION_SWAP_INIT: "destination_swap_init",
   DESTINATION_REDEEM: "destination_redeem",
+  SOURCE_INIT: "source_init",
+  DESTINATION_INIT: "destination_init",
+  SOURCE_REDEEM: "source_redeem",
+  DESTINATION_REDEEM_UPDATE: "destination_redeem_update",
 } as const;
 
 // Order status
