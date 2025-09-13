@@ -141,7 +141,9 @@ export default function Swap({ selectedOrder }: SwapProps) {
   }, []);
 
   // Check if user is the initiator of the selected order
-  const isUserInitiator = selectedOrder && address && 
+  const isUserInitiator =
+    selectedOrder &&
+    address &&
     selectedOrder.source_swap.initiator.toLowerCase() === address.toLowerCase();
 
   // Determine if we should show matching mode
@@ -159,9 +161,18 @@ export default function Swap({ selectedOrder }: SwapProps) {
       toSwapAmount: toSwap.amount,
       isConnected,
       chainId,
-      isChainSupported: isChainSupported(chainId || 0)
+      isChainSupported: isChainSupported(chainId || 0),
     });
-  }, [selectedOrder, address, isUserInitiator, isMatchingMode, fromSwap.amount, toSwap.amount, isConnected, chainId]);
+  }, [
+    selectedOrder,
+    address,
+    isUserInitiator,
+    isMatchingMode,
+    fromSwap.amount,
+    toSwap.amount,
+    isConnected,
+    chainId,
+  ]);
 
   // Update swap parameters when selectedOrder changes
   useEffect(() => {
@@ -169,7 +180,7 @@ export default function Swap({ selectedOrder }: SwapProps) {
       selectedOrder: selectedOrder ? "present" : "missing",
       isMatchingMode,
       assetsLength: assets.length,
-      assetsLoaded: assets.length > 1
+      assetsLoaded: assets.length > 1,
     });
 
     if (selectedOrder && isMatchingMode && assets.length > 1) {
@@ -177,36 +188,44 @@ export default function Swap({ selectedOrder }: SwapProps) {
       // For matching mode, show the order details as they are:
       // - fromSwap shows what the original initiator will pay (source_swap)
       // - toSwap shows what the original initiator will receive (destination_swap)
-      
+
       console.log("Looking for assets:", {
         sourceAssetId: selectedOrder.source_swap.asset_id,
         destinationAssetId: selectedOrder.destination_swap.asset_id,
-        availableAssets: assets.map(a => a.id)
+        availableAssets: assets.map((a) => a.id),
       });
-      
+
       // Find assets by ID
-      const sourceAsset = assets.find(asset => asset.id === selectedOrder.source_swap.asset_id);
-      const destinationAsset = assets.find(asset => asset.id === selectedOrder.destination_swap.asset_id);
-      
+      const sourceAsset = assets.find(
+        (asset) => asset.id === selectedOrder.source_swap.asset_id
+      );
+      const destinationAsset = assets.find(
+        (asset) => asset.id === selectedOrder.destination_swap.asset_id
+      );
+
       console.log("Found assets:", {
         sourceAsset: sourceAsset ? "found" : "not found",
-        destinationAsset: destinationAsset ? "found" : "not found"
+        destinationAsset: destinationAsset ? "found" : "not found",
       });
-      
+
       if (sourceAsset && destinationAsset) {
-        const sourceAmount = parseFloat(selectedOrder.source_swap.amount) / Math.pow(10, sourceAsset.decimals);
-        const destinationAmount = parseFloat(selectedOrder.destination_swap.amount) / Math.pow(10, destinationAsset.decimals);
+        const sourceAmount =
+          parseFloat(selectedOrder.source_swap.amount) /
+          Math.pow(10, sourceAsset.decimals);
+        const destinationAmount =
+          parseFloat(selectedOrder.destination_swap.amount) /
+          Math.pow(10, destinationAsset.decimals);
 
         console.log("sourceAmount", sourceAmount);
         console.log("destinationAmount", destinationAmount);
-        
+
         console.log("Setting swap parameters:", {
           sourceAmount,
           destinationAmount,
           sourceAsset: sourceAsset.id,
-          destinationAsset: destinationAsset.id
+          destinationAsset: destinationAsset.id,
         });
-        
+
         setFromSwap({
           asset: sourceAsset,
           amount: sourceAmount,
@@ -289,13 +308,13 @@ export default function Swap({ selectedOrder }: SwapProps) {
     try {
       setIsMatchingOrder(true);
       console.log("Matching order:", selectedOrder);
-      
+
       // TODO: Implement actual order matching logic here
       // This would involve:
       // 1. Creating a matching transaction
       // 2. Initiating the swap on the user's side
       // 3. Updating the order status
-      
+
       console.log("✅ Order matched successfully");
     } catch (error) {
       console.error("Failed to match order:", error);
@@ -420,7 +439,23 @@ export default function Swap({ selectedOrder }: SwapProps) {
         args: ["0x123", 123, 100, "0x123"],
       });
       await waitForTransactionReceipt(config, { hash: tx });
-    } catch (error) {}
+    } catch (error) {
+      console.error(error);
+    }
+  };
+  const redeem = async () => {
+    try {
+      const tx = await writeContractAsync({
+        abi: HTLC_ABI,
+        functionName: "redeem",
+        address: "0x123",
+        chainId: 123,
+        args: ["0x123", "0x123"],
+      });
+      await waitForTransactionReceipt(config, { hash: tx });
+    } catch (error) {
+      console.error(error);
+    }
   };
   return (
     <div className="w-1/3 flex flex-col items-center justify-start swap-container">
@@ -450,7 +485,8 @@ export default function Swap({ selectedOrder }: SwapProps) {
             !isMatchingOrder &&
             !orderbookLoading &&
             isChainSupported(chainId || 0) &&
-            (!isMatchingMode || (isMatchingMode && fromSwap.amount > 0 && toSwap.amount > 0))
+            (!isMatchingMode ||
+              (isMatchingMode && fromSwap.amount > 0 && toSwap.amount > 0))
               ? "bg-[#7dd3ea] hover:bg-[#6bc5d8] cursor-pointer hover:transform hover:scale-105"
               : "bg-gray-600 cursor-not-allowed opacity-60 hover:opacity-60"
           }`}
