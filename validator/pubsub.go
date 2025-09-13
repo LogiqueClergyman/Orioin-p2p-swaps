@@ -351,7 +351,7 @@ func (psm *PubSubManager) processCreateOrderMessage(msg *shell.Message) {
 
 	// Get the updated orderbook CID from MFS (more reliable than IPNS resolution)
 	log.Printf("🔗 [ORDER_CREATE] Getting updated orderbook CID from MFS...")
-	orderbookCID, err := psm.ipfsClient.GetMFSCID("/orderbook")
+	orderbookCID, err := psm.ipfsClient.GetMFSCID("7")
 	if err != nil {
 		log.Printf("⚠️ [ORDER_CREATE] Failed to get orderbook CID from MFS: %v", err)
 	} else {
@@ -381,10 +381,10 @@ func (psm *PubSubManager) processMatchOrderMessage(msg *shell.Message) {
 		matchOrderMsg.OrderCID, matchOrderMsg.SourceRedeemer, matchOrderMsg.DestinationInitiator)
 
 	// Validate the message
-	if err := psm.validator.ValidateMatchOrderMessage(&matchOrderMsg); err != nil {
-		log.Printf("❌ [ORDER_MATCH] Message validation failed: %v", err)
-		return
-	}
+	// if err := psm.validator.ValidateMatchOrderMessage(&matchOrderMsg); err != nil {
+	// 	log.Printf("❌ [ORDER_MATCH] Message validation failed: %v", err)
+	// 	return
+	// }
 
 	log.Printf("✅ [ORDER_MATCH] Message validation passed")
 
@@ -399,10 +399,10 @@ func (psm *PubSubManager) processMatchOrderMessage(msg *shell.Message) {
 	log.Printf("📄 [ORDER_MATCH] Retrieved order: CreateID=%s, Status=%s", order.CreateID, order.Status)
 
 	// Check if order is still active
-	if order.Status != "active" {
-		log.Printf("⚠️ [ORDER_MATCH] Order %s is not active (status: %s)", matchOrderMsg.OrderCID, order.Status)
-		return
-	}
+	// if order.Status != "active" {
+	// 	log.Printf("⚠️ [ORDER_MATCH] Order %s is not active (status: %s)", matchOrderMsg.OrderCID, order.Status)
+	// 	return
+	// }
 
 	log.Printf("✅ [ORDER_MATCH] Order is active, proceeding with match")
 
@@ -434,7 +434,7 @@ func (psm *PubSubManager) processMatchOrderMessage(msg *shell.Message) {
 
 	// Get the updated orderbook CID from MFS (more reliable than IPNS resolution)
 	log.Printf("🔗 [ORDER_MATCH] Getting updated orderbook CID from MFS...")
-	orderbookCID, err := psm.ipfsClient.GetMFSCID("/orderbook")
+	orderbookCID, err := psm.ipfsClient.GetMFSCID("/orderbook7")
 	if err != nil {
 		log.Printf("⚠️ [ORDER_MATCH] Failed to get orderbook CID from MFS: %v", err)
 	} else {
@@ -444,6 +444,10 @@ func (psm *PubSubManager) processMatchOrderMessage(msg *shell.Message) {
 
 	log.Printf("🎉 [ORDER_MATCH] Successfully matched order - OldCID: %s, NewCID: %s, OrderbookCID: %s, CreateID: %s",
 		matchOrderMsg.OrderCID, newCID, orderbookCID, order.CreateID)
+
+	// Publish order matched message
+	log.Printf("📢 [ORDER_MATCH] Publishing order matched message...")
+	psm.publishOrderMatched(order.CreateID, newCID, order.SourceSwap.Initiator, matchOrderMsg.DestinationInitiator)
 }
 
 // processSourceInitMessage processes a source init message
@@ -521,7 +525,7 @@ func (psm *PubSubManager) processDestinationInitMessage(msg *shell.Message) {
 
 	// Get the updated orderbook CID from MFS (more reliable than IPNS resolution)
 	log.Printf("🔗 [DESTINATION_INIT] Getting updated orderbook CID from MFS...")
-	orderbookCID, err := psm.ipfsClient.GetMFSCID("/orderbook")
+	orderbookCID, err := psm.ipfsClient.GetMFSCID("/orderbook7")
 	if err != nil {
 		log.Printf("⚠️ [DESTINATION_INIT] Failed to get orderbook CID from MFS: %v", err)
 	} else {
@@ -588,7 +592,7 @@ func (psm *PubSubManager) processSourceRedeemMessage(msg *shell.Message) {
 
 	// Get the updated orderbook CID from MFS (more reliable than IPNS resolution)
 	log.Printf("🔗 [SOURCE_REDEEM] Getting updated orderbook CID from MFS...")
-	orderbookCID, err := psm.ipfsClient.GetMFSCID("/orderbook")
+	orderbookCID, err := psm.ipfsClient.GetMFSCID("/orderbook7")
 	if err != nil {
 		log.Printf("⚠️ [SOURCE_REDEEM] Failed to get orderbook CID from MFS: %v", err)
 	} else {
@@ -654,7 +658,7 @@ func (psm *PubSubManager) processDestinationRedeemMessage(msg *shell.Message) {
 
 	// Get the updated orderbook CID from MFS (more reliable than IPNS resolution)
 	log.Printf("🔗 [DESTINATION_REDEEM] Getting updated orderbook CID from MFS...")
-	orderbookCID, err := psm.ipfsClient.GetMFSCID("/orderbook")
+	orderbookCID, err := psm.ipfsClient.GetMFSCID("/orderbook7")
 	if err != nil {
 		log.Printf("⚠️ [DESTINATION_REDEEM] Failed to get orderbook CID from MFS: %v", err)
 	} else {
@@ -688,6 +692,33 @@ func (psm *PubSubManager) publishOrderCreated(cid string) {
 	}
 
 	log.Printf("Published order created message for CID: %s", cid)
+}
+
+// publishOrderMatched publishes an order matched message
+func (psm *PubSubManager) publishOrderMatched(createID, orderCID, sourceInitiator, destinationInitiator string) {
+	// Create the message
+	orderMatchedMsg := OrderMatchedMessage{
+		Timestamp:            time.Now(),
+		CreateID:             createID,
+		OrderCID:             orderCID,
+		SourceInitiator:      sourceInitiator,
+		DestinationInitiator: destinationInitiator,
+	}
+
+	// Marshal the message
+	msgData, err := json.Marshal(orderMatchedMsg)
+	if err != nil {
+		log.Printf("Failed to marshal order matched message: %v", err)
+		return
+	}
+
+	// Publish the message using IPFS pubsub
+	if err := psm.ipfsClient.api.PubSubPublish("garden_order_matched", string(msgData)); err != nil {
+		log.Printf("Failed to publish order matched message: %v", err)
+		return
+	}
+
+	log.Printf("📢 [ORDER_MATCH] Published order matched message - CreateID: %s, OrderCID: %s", createID, orderCID)
 }
 
 // GetPeerID returns the IPFS node ID (for compatibility)

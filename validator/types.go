@@ -107,6 +107,15 @@ type OrderCreatedMessage struct {
 	CID       string    `json:"cid"`
 }
 
+// OrderMatchedMessage represents the outgoing message when an order is matched
+type OrderMatchedMessage struct {
+	Timestamp            time.Time `json:"timestamp"`
+	CreateID             string    `json:"create_id"`
+	OrderCID             string    `json:"order_cid"`
+	SourceInitiator      string    `json:"source_initiator"`
+	DestinationInitiator string    `json:"destination_initiator"`
+}
+
 // SourceInitMessage represents the incoming message for source swap initiation
 type SourceInitMessage struct {
 	OldCID          string `json:"old_cid"`

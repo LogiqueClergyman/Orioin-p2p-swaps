@@ -32,7 +32,7 @@ func NewIPFSClient(ipfsAPIURL string) (*IPFSClient, error) {
 	return &IPFSClient{
 		api:           api,
 		ctx:           context.Background(),
-		orderbookPath: "/orderbook",
+		orderbookPath: "/orderbook7",
 	}, nil
 }
 

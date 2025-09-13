@@ -120,6 +120,7 @@ func main() {
 	log.Println("  - garden_match_order")
 	log.Println("Publishing to:")
 	log.Println("  - garden_order_created")
+	log.Println("  - garden_order_matched")
 	log.Printf("HTTP API available at: http://localhost:%s/api/root-cid", *httpPort)
 
 	// Wait for interrupt signal
@@ -165,7 +166,7 @@ func handleRootCID(w http.ResponseWriter, r *http.Request, ipfsClient *IPFSClien
 	}
 
 	// Get the latest root CID from MFS
-	rootCID, err := ipfsClient.GetMFSCID("/orderbook")
+	rootCID, err := ipfsClient.GetMFSCID("/orderbook7")
 	if err != nil {
 		log.Printf("Failed to get root CID: %v", err)
 		http.Error(w, "Failed to get root CID", http.StatusInternalServerError)
