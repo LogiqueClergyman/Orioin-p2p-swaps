@@ -82,7 +82,7 @@ export class PubSubService {
   }
 
   // Publish a message to a topic
-  async publish(topic: string, message: OrderbookMessage): Promise<void> {
+  async publish(topic: string, message: any): Promise<void> {
     if (!this.libp2p) {
       throw new Error("Libp2p not initialized");
     }
@@ -102,7 +102,7 @@ export class PubSubService {
       await (this.libp2p.services.pubsub as any).publish(topic, messageData);
       console.log(
         `✅ Successfully published message to topic ${topic}:`,
-        message.type
+        message
       );
     } catch (error) {
       console.error(`❌ Failed to publish message to topic ${topic}:`, error);

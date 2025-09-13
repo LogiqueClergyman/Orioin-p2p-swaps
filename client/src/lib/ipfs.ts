@@ -32,7 +32,7 @@ export class IPFSService {
             fallbackToFloodsub: true,
             floodPublish: true,
             // Disable duplicate detection by always returning unique IDs
-            msgIdFn: (msg) => {
+            msgIdFn: (_) => {
               // Always generate a completely unique ID
               const randomBytes = new Uint8Array(32);
               crypto.getRandomValues(randomBytes);
@@ -234,6 +234,26 @@ export class IPFSService {
 
   isServiceConnected(): boolean {
     return this.isConnected && this.libp2p !== null;
+  }
+
+  // Add content to IPFS and return the CID
+  async add(content: string): Promise<string> {
+    if (!this.helia) {
+      throw new Error("IPFS service not initialized");
+    }
+
+    try {
+      const { strings } = await import("@helia/strings");
+      const stringsService = strings(this.helia);
+
+      const cid = await stringsService.add(content);
+      console.log(`📤 Added content to IPFS with CID: ${cid.toString()}`);
+      console.log(`📋 Content length: ${content.length} characters`);
+      return cid.toString();
+    } catch (error) {
+      console.error("Failed to add content to IPFS:", error);
+      throw error;
+    }
   }
 
   async stop(): Promise<void> {

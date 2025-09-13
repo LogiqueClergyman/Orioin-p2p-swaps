@@ -38,6 +38,42 @@ export interface UseOrderbookReturn {
     userAddress?: string
   ) => Promise<string>;
   requestMatch: (orderId: string) => Promise<void>;
+  matchOrder: (order: any, userAddress: string) => Promise<void>;
+  sourceInit: (params: {
+    oldCid: string;
+    createId: string;
+    txHash: string;
+    blockNumber: string;
+    timestamp: string;
+    sourceInitCid?: string;
+  }) => Promise<void>;
+  destinationInit: (params: {
+    oldCid: string;
+    createId: string;
+    txHash: string;
+    blockNumber: string;
+    timestamp: string;
+    destinationInitCid?: string;
+  }) => Promise<void>;
+  sourceRedeem: (params: {
+    oldCid: string;
+    createId: string;
+    txHash: string;
+    blockNumber: string;
+    timestamp: string;
+    secret: string;
+    sourceRedeemCid: string;
+  }) => Promise<void>;
+  destinationRedeem: (params: {
+    oldCid: string;
+    createId: string;
+    txHash: string;
+    blockNumber: string;
+    timestamp: string;
+    secret: string;
+    destinationInitCid: string;
+    destinationRedeemCid: string;
+  }) => Promise<void>;
   redeemSwap: (swapId: string, secret: string) => Promise<void>;
 
   // State
@@ -78,7 +114,7 @@ export function useOrderbook(): UseOrderbookReturn {
       pubsubServiceRef.current = pubsubService;
 
       // Create Orderbook service
-      const orderbookService = new OrderbookService(pubsubService);
+      const orderbookService = new OrderbookService(pubsubService, ipfsService);
       orderbookServiceRef.current = orderbookService;
 
       // Initialize orderbook service
@@ -186,6 +222,143 @@ export function useOrderbook(): UseOrderbookReturn {
     [updateData]
   );
 
+  // Match order function
+  const matchOrder = useCallback(
+    async (order: any, userAddress: string): Promise<void> => {
+      if (!orderbookServiceRef.current) {
+        throw new Error("Orderbook service not initialized");
+      }
+
+      try {
+        await orderbookServiceRef.current.matchOrder(order, userAddress);
+        updateData(); // Refresh data after matching order
+      } catch (err) {
+        const errorMessage =
+          err instanceof Error ? err.message : "Failed to match order";
+        setError(errorMessage);
+        throw err;
+      }
+    },
+    [updateData]
+  );
+
+  // Source init function
+  const sourceInit = useCallback(
+    async (params: {
+      oldCid: string;
+      createId: string;
+      txHash: string;
+      blockNumber: string;
+      timestamp: string;
+      sourceInitCid?: string;
+    }): Promise<void> => {
+      if (!orderbookServiceRef.current) {
+        throw new Error("Orderbook service not initialized");
+      }
+
+      try {
+        await orderbookServiceRef.current.sourceInit(params);
+        updateData(); // Refresh data after source init
+      } catch (err) {
+        const errorMessage =
+          err instanceof Error ? err.message : "Failed to publish source init";
+        setError(errorMessage);
+        throw err;
+      }
+    },
+    [updateData]
+  );
+
+  // Destination init function
+  const destinationInit = useCallback(
+    async (params: {
+      oldCid: string;
+      createId: string;
+      txHash: string;
+      blockNumber: string;
+      timestamp: string;
+      destinationInitCid?: string;
+    }): Promise<void> => {
+      if (!orderbookServiceRef.current) {
+        throw new Error("Orderbook service not initialized");
+      }
+
+      try {
+        await orderbookServiceRef.current.destinationInit(params);
+        updateData(); // Refresh data after destination init
+      } catch (err) {
+        const errorMessage =
+          err instanceof Error
+            ? err.message
+            : "Failed to publish destination init";
+        setError(errorMessage);
+        throw err;
+      }
+    },
+    [updateData]
+  );
+
+  // Source redeem function
+  const sourceRedeem = useCallback(
+    async (params: {
+      oldCid: string;
+      createId: string;
+      txHash: string;
+      blockNumber: string;
+      timestamp: string;
+      secret: string;
+      sourceRedeemCid: string;
+    }): Promise<void> => {
+      if (!orderbookServiceRef.current) {
+        throw new Error("Orderbook service not initialized");
+      }
+
+      try {
+        await orderbookServiceRef.current.sourceRedeem(params);
+        updateData(); // Refresh data after source redeem
+      } catch (err) {
+        const errorMessage =
+          err instanceof Error
+            ? err.message
+            : "Failed to publish source redeem";
+        setError(errorMessage);
+        throw err;
+      }
+    },
+    [updateData]
+  );
+
+  // Destination redeem function
+  const destinationRedeem = useCallback(
+    async (params: {
+      oldCid: string;
+      createId: string;
+      txHash: string;
+      blockNumber: string;
+      timestamp: string;
+      secret: string;
+      destinationInitCid: string;
+      destinationRedeemCid: string;
+    }): Promise<void> => {
+      if (!orderbookServiceRef.current) {
+        throw new Error("Orderbook service not initialized");
+      }
+
+      try {
+        await orderbookServiceRef.current.destinationRedeem(params);
+        updateData(); // Refresh data after destination redeem
+      } catch (err) {
+        const errorMessage =
+          err instanceof Error
+            ? err.message
+            : "Failed to publish destination redeem";
+        setError(errorMessage);
+        throw err;
+      }
+    },
+    [updateData]
+  );
+
   // Redeem swap function
   const redeemSwap = useCallback(
     async (swapId: string, secret: string): Promise<void> => {
@@ -234,6 +407,11 @@ export function useOrderbook(): UseOrderbookReturn {
     matchRequests,
     createOrder,
     requestMatch,
+    matchOrder,
+    sourceInit,
+    destinationInit,
+    sourceRedeem,
+    destinationRedeem,
     redeemSwap,
     isLoading,
     error,

@@ -131,6 +131,7 @@ export class IPNSService {
                   
                   if (orderResponse.ok) {
                     const orderData = await orderResponse.json();
+                    orderData.cid = orderCid;
                     allOrders.push(orderData);
                   } else {
                     console.log(`❌ Failed to fetch order ${i + 1} (${orderCid}):`, orderResponse.status);
