@@ -671,7 +671,7 @@ export class OrderbookService {
     message: OrderMatchedMessage
   ): Promise<void> {
     const { match } = message;
-
+    let orderData: any = null;
     try {
       console.log(
         `📥 Received order matched message for order: ${match.create_id}`
@@ -679,10 +679,28 @@ export class OrderbookService {
       console.log(`📋 Order CID: ${match.order_cid}`);
       console.log(`📋 Source Initiator: ${match.source_initiator}`);
       console.log(`📋 Destination Initiator: ${match.destination_initiator}`);
-
-      // Poll IPFS for the order data using the CID
-      const orderDataJson = await this.ipfs.get(match.order_cid);
-      const orderData = JSON.parse(orderDataJson);
+      try {
+        const orderResponse = await fetch(
+          `http://10.67.22.68:5001/api/v0/cat?arg=${match.order_cid}&encoding=json`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Accept: "application/json",
+            },
+            mode: "cors",
+          }
+        );
+        
+        if (orderResponse.ok) {
+          orderData = await orderResponse.json();
+          console.log(orderData);
+        } else {
+          console.log(`❌ Failed to fetch order ${match.order_cid}:`, orderResponse.status);
+        }
+      } catch (orderError) {
+        console.log(`❌ Error fetching order ${match.order_cid}:`, orderError);
+      }
 
       console.log(`📥 Retrieved order data from IPFS:`, orderData);
 

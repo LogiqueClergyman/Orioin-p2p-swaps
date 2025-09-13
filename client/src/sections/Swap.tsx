@@ -257,9 +257,24 @@ export default function Swap({ selectedOrder }: SwapProps) {
         );
 
         try {
-          // Call the initiate function with the order data
-          await initiate(orderData);
-          console.log("✅ Successfully initiated swap");
+          // Check if orderData has the expected structure for initiate function
+          if (
+            orderData &&
+            orderData.source_swap &&
+            orderData.destination_swap
+          ) {
+            // Call the initiate function with the order data
+            await initiate(orderData);
+            console.log("✅ Successfully initiated swap");
+          } else {
+            console.error(
+              "❌ Order data does not have expected structure for initiate function"
+            );
+            console.error("❌ Order data structure:", orderData);
+            console.error(
+              "❌ Expected: { source_swap: {...}, destination_swap: {...} }"
+            );
+          }
         } catch (error) {
           console.error("❌ Failed to initiate swap:", error);
         }

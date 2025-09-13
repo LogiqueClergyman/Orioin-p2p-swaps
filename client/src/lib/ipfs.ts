@@ -272,6 +272,7 @@ export class IPFSService {
       const content = await stringsService.get(cidObj);
       console.log(`📥 Retrieved content from IPFS with CID: ${cid}`);
       console.log(`📋 Content length: ${content.length} characters`);
+      console.log(`📋 First 200 characters:`, content.substring(0, 200));
       return content;
     } catch (error) {
       console.error("Failed to get content from IPFS:", error);

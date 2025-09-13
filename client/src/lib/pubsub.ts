@@ -7,9 +7,26 @@ import {
   type DestinationRedeemMessage,
   TOPICS,
 } from "../types/messages";
-
 // Generate a 32-byte hex string (64 characters) for message IDs
 function generateMessageId(): string {
+  if (typeof crypto !== "undefined" && crypto.getRandomValues) {
+    // Use crypto.getRandomValues for better randomness
+    const array = new Uint8Array(32);
+    crypto.getRandomValues(array);
+    return Array.from(array, (byte) => byte.toString(16).padStart(2, "0")).join(
+      ""
+    );
+  }
+  // Fallback for older browsers
+  let result = "";
+  for (let i = 0; i < 64; i++) {
+    result += Math.floor(Math.random() * 16).toString(16);
+  }
+  return result;
+}
+
+// Generate a 32-byte hex string (64 characters) for order IDs
+function generateOrderId(): string {
   if (typeof crypto !== "undefined" && crypto.getRandomValues) {
     // Use crypto.getRandomValues for better randomness
     const array = new Uint8Array(32);
@@ -159,6 +176,44 @@ export class PubSubService {
           });
         } else {
           console.log(`⚠️ No handlers found for raw swap data`);
+        }
+        return;
+      }
+
+      // Check if this is a garden_order_matched message without type field
+      if (
+        !messageData.type &&
+        topic === TOPICS.GARDEN_ORDER_MATCHED &&
+        messageData.create_id &&
+        messageData.order_cid &&
+        messageData.source_initiator &&
+        messageData.destination_initiator
+      ) {
+        console.log(`📨 Raw garden_order_matched data received`);
+        // Wrap the message with the proper structure
+        const wrappedMessage = {
+          id: generateOrderId(),
+          timestamp: Date.now(),
+          sender: "unknown",
+          type: "garden_order_matched",
+          match: messageData,
+        };
+
+        // Call handlers for garden_order_matched
+        const handlers = this.messageHandlers.get("garden_order_matched");
+        if (handlers) {
+          console.log(
+            `📨 Found ${handlers.size} handlers for garden_order_matched`
+          );
+          handlers.forEach((handler) => {
+            try {
+              handler(wrappedMessage);
+            } catch (error) {
+              console.error(`Error in garden_order_matched handler:`, error);
+            }
+          });
+        } else {
+          console.log(`⚠️ No handlers found for garden_order_matched`);
         }
         return;
       }
