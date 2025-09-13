@@ -194,8 +194,11 @@ export default function Swap({ selectedOrder }: SwapProps) {
       });
       
       if (sourceAsset && destinationAsset) {
-        const sourceAmount = parseFloat(selectedOrder.source_swap.amount) / Math.pow(10, selectedOrder.source_swap.decimals);
-        const destinationAmount = parseFloat(selectedOrder.destination_swap.amount) / Math.pow(10, selectedOrder.destination_swap.decimals);
+        const sourceAmount = parseFloat(selectedOrder.source_swap.amount) / Math.pow(10, sourceAsset.decimals);
+        const destinationAmount = parseFloat(selectedOrder.destination_swap.amount) / Math.pow(10, destinationAsset.decimals);
+
+        console.log("sourceAmount", sourceAmount);
+        console.log("destinationAmount", destinationAmount);
         
         console.log("Setting swap parameters:", {
           sourceAmount,
@@ -361,8 +364,8 @@ export default function Swap({ selectedOrder }: SwapProps) {
       console.log("Creating order with parameters:", {
         pair,
         side: "buy", // Default to buy side
-        sourceAmount: fromSwap.amount,
-        destinationAmount: toSwap.amount,
+        sourceAmount: Math.pow(10, fromSwap.asset.decimals) * fromSwap.amount,
+        destinationAmount: Math.pow(10, toSwap.asset.decimals) * toSwap.amount,
         sourceChain,
         sourceAsset,
         sourceAssetId: fromSwap.asset.id,
@@ -381,8 +384,8 @@ export default function Swap({ selectedOrder }: SwapProps) {
       const orderId = await createOrder(
         pair,
         "buy", // Default to buy side
-        fromSwap.amount, // Source amount
-        toSwap.amount, // Destination amount
+        Math.pow(10, fromSwap.asset.decimals) * fromSwap.amount, // Source amount
+        Math.pow(10, toSwap.asset.decimals) * toSwap.amount, // Destination amount
         3600000, // 1 hour expiration
         sourceChain,
         sourceAsset,
@@ -428,7 +431,7 @@ export default function Swap({ selectedOrder }: SwapProps) {
             {...fromSwap}
             onAmountChange={isMatchingMode ? undefined : handleFromAmountChange}
             onAssetClick={isMatchingMode ? undefined : handleOpenFromModal}
-            label="You pay"
+            label={isMatchingMode ? "You receive" : "You pay"}
           />
         )}
         <img alt="arrow" src={ArrowLogo} />
@@ -437,7 +440,7 @@ export default function Swap({ selectedOrder }: SwapProps) {
             {...toSwap}
             onAmountChange={isMatchingMode ? undefined : handleToAmountChange}
             onAssetClick={isMatchingMode ? undefined : handleOpenToModal}
-            label="You receive"
+            label={isMatchingMode ? "You pay" : "You receive"}
           />
         )}
         <button
