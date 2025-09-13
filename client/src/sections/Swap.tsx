@@ -209,6 +209,28 @@ export default function Swap({ selectedOrder }: SwapProps) {
     setTimeout(() => setIsUpdatingTo(false), 0);
   }, [fromSwap.amount, fromSwap.asset.id, assets]);
 
+  useEffect(() => {
+    if (isUpdatingTo || isUpdatingFrom) return; // Skip if we're already updating
+
+    const fromAsset = assets.find(
+      (asset) => asset.id.toLowerCase() == fromSwap.asset.id.toLowerCase()
+    );
+    const toAsset = assets.find(
+      (asset) => asset.id.toLowerCase() == toSwap.asset.id.toLowerCase()
+    );
+    if (!fromAsset || !toAsset) {
+      console.error("not found");
+      return;
+    }
+
+    const fiat = Number(toSwap.amount) * parseFloat(toAsset.price);
+    const target = Number(fiat) / parseFloat(fromAsset?.price);
+
+    setIsUpdatingFrom(true);
+    setFromSwap((prev) => ({ ...prev, amount: target }));
+    setTimeout(() => setIsUpdatingFrom(false), 0);
+  }, [toSwap.amount, toSwap.asset.id, assets]);
+
   const handleMatchOrder = async () => {
     if (!isConnected || !address || !chainId || !selectedOrder) {
       console.error("Wallet not connected or missing order data");
