@@ -93,7 +93,9 @@ export default function Swap({ selectedOrder }: SwapProps) {
   }, []);
 
   // Check if user is the initiator of the selected order
-  const isUserInitiator = selectedOrder && address && 
+  const isUserInitiator =
+    selectedOrder &&
+    address &&
     selectedOrder.source_swap.initiator.toLowerCase() === address.toLowerCase();
 
   // Determine if we should show matching mode
@@ -105,19 +107,27 @@ export default function Swap({ selectedOrder }: SwapProps) {
       // For matching mode, reverse the display:
       // - fromSwap shows what the user will pay (destination_swap becomes source)
       // - toSwap shows what the user will receive (source_swap becomes destination)
-      
+
       // Find assets by ID
-      const destinationAsset = assets.find(asset => asset.id === selectedOrder.destination_swap.asset_id);
-      const sourceAsset = assets.find(asset => asset.id === selectedOrder.source_swap.asset_id);
-      
+      const destinationAsset = assets.find(
+        (asset) => asset.id === selectedOrder.destination_swap.asset_id
+      );
+      const sourceAsset = assets.find(
+        (asset) => asset.id === selectedOrder.source_swap.asset_id
+      );
+
       if (destinationAsset && sourceAsset) {
         setFromSwap({
           asset: destinationAsset,
-          amount: parseFloat(selectedOrder.destination_swap.amount) / Math.pow(10, selectedOrder.destination_swap.decimals),
+          amount:
+            parseFloat(selectedOrder.destination_swap.amount) /
+            Math.pow(10, selectedOrder.destination_swap.decimals),
         });
         setToSwap({
           asset: sourceAsset,
-          amount: parseFloat(selectedOrder.source_swap.amount) / Math.pow(10, selectedOrder.source_swap.decimals),
+          amount:
+            parseFloat(selectedOrder.source_swap.amount) /
+            Math.pow(10, selectedOrder.source_swap.decimals),
         });
       }
     } else if (!selectedOrder) {
@@ -174,6 +184,31 @@ export default function Swap({ selectedOrder }: SwapProps) {
     setIsToModalOpen(false);
   };
 
+  const [isUpdatingFrom, setIsUpdatingFrom] = useState(false);
+  const [isUpdatingTo, setIsUpdatingTo] = useState(false);
+
+  useEffect(() => {
+    if (isUpdatingTo || isUpdatingFrom) return; // Skip if we're already updating
+
+    const fromAsset = assets.find(
+      (asset) => asset.id.toLowerCase() == fromSwap.asset.id.toLowerCase()
+    );
+    const toAsset = assets.find(
+      (asset) => asset.id.toLowerCase() == toSwap.asset.id.toLowerCase()
+    );
+    if (!fromAsset || !toAsset) {
+      console.error("not found");
+      return;
+    }
+
+    const fiat = Number(fromSwap.amount) * parseFloat(fromAsset.price);
+    const target = Number(fiat) / parseFloat(toAsset?.price);
+
+    setIsUpdatingTo(true);
+    setToSwap((prev) => ({ ...prev, amount: target }));
+    setTimeout(() => setIsUpdatingTo(false), 0);
+  }, [fromSwap.amount, fromSwap.asset.id, assets]);
+
   const handleMatchOrder = async () => {
     if (!isConnected || !address || !chainId || !selectedOrder) {
       console.error("Wallet not connected or missing order data");
@@ -188,13 +223,13 @@ export default function Swap({ selectedOrder }: SwapProps) {
     try {
       setIsMatchingOrder(true);
       console.log("Matching order:", selectedOrder);
-      
+
       // TODO: Implement actual order matching logic here
       // This would involve:
       // 1. Creating a matching transaction
       // 2. Initiating the swap on the user's side
       // 3. Updating the order status
-      
+
       console.log("✅ Order matched successfully");
     } catch (error) {
       console.error("Failed to match order:", error);
@@ -375,7 +410,8 @@ export default function Swap({ selectedOrder }: SwapProps) {
             !isMatchingOrder &&
             !orderbookLoading &&
             isChainSupported(chainId || 0) &&
-            (!isMatchingMode || (isMatchingMode && fromSwap.amount > 0 && toSwap.amount > 0))
+            (!isMatchingMode ||
+              (isMatchingMode && fromSwap.amount > 0 && toSwap.amount > 0))
               ? "bg-[#7dd3ea] hover:bg-[#6bc5d8] cursor-pointer hover:transform hover:scale-105"
               : "bg-gray-600 cursor-not-allowed opacity-60 hover:opacity-60"
           }`}
