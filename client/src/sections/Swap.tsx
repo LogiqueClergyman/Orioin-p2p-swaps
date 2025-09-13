@@ -207,7 +207,7 @@ export default function Swap({ selectedOrder }: SwapProps) {
     setIsUpdatingTo(true);
     setToSwap((prev) => ({ ...prev, amount: target }));
     setTimeout(() => setIsUpdatingTo(false), 0);
-  }, [fromSwap.amount, fromSwap.asset.id, assets]);
+  }, [fromSwap, assets]);
 
   useEffect(() => {
     if (isUpdatingTo || isUpdatingFrom) return; // Skip if we're already updating
@@ -229,7 +229,7 @@ export default function Swap({ selectedOrder }: SwapProps) {
     setIsUpdatingFrom(true);
     setFromSwap((prev) => ({ ...prev, amount: target }));
     setTimeout(() => setIsUpdatingFrom(false), 0);
-  }, [toSwap.amount, toSwap.asset.id, assets]);
+  }, [toSwap, assets]);
 
   const handleMatchOrder = async () => {
     if (!isConnected || !address || !chainId || !selectedOrder) {
