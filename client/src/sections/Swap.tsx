@@ -121,13 +121,13 @@ export default function Swap({ selectedOrder }: SwapProps) {
           asset: destinationAsset,
           amount:
             parseFloat(selectedOrder.destination_swap.amount) /
-            Math.pow(10, selectedOrder.destination_swap.decimals),
+            Math.pow(10, destinationAsset.decimals),
         });
         setToSwap({
           asset: sourceAsset,
           amount:
             parseFloat(selectedOrder.source_swap.amount) /
-            Math.pow(10, selectedOrder.source_swap.decimals),
+            Math.pow(10, sourceAsset.decimals),
         });
       }
     } else if (!selectedOrder) {
@@ -413,7 +413,7 @@ export default function Swap({ selectedOrder }: SwapProps) {
             {...fromSwap}
             onAmountChange={isMatchingMode ? undefined : handleFromAmountChange}
             onAssetClick={isMatchingMode ? undefined : handleOpenFromModal}
-            label="You pay"
+            label={isMatchingMode ? "You receive" : "You pay"}
           />
         )}
         <img alt="arrow" src={ArrowLogo} />
@@ -422,7 +422,7 @@ export default function Swap({ selectedOrder }: SwapProps) {
             {...toSwap}
             onAmountChange={isMatchingMode ? undefined : handleToAmountChange}
             onAssetClick={isMatchingMode ? undefined : handleOpenToModal}
-            label="You receive"
+            label={isMatchingMode ? "You pay" : "You receive"}
           />
         )}
         <button

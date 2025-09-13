@@ -25,8 +25,13 @@ export default function Orderbook({ onOrderClick }: OrderbookProps) {
   useEffect(() => {
     const getOrders = async () => {
       const res: SwapOrder[] = await ipns.fetchOrders();
-      setOrders(res);
-      console.log(res);
+      // Sort orders by created_at in descending order (newest first)
+      const sortedOrders = res.sort(
+        (a, b) =>
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      );
+      setOrders(sortedOrders);
+      console.log(sortedOrders);
     };
 
     const fetchAndSetAssets = async () => {
