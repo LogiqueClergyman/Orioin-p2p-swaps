@@ -276,6 +276,14 @@ export class OrderbookService {
     this.pubsub.onMessage<SourceRedeemMessage>("source_redeem", (message) => {
       this.handleSourceRedeem(message);
     });
+
+    // Handle garden order matched
+    this.pubsub.onMessage<OrderMatchedMessage>(
+      "garden_order_matched",
+      (message) => {
+        this.handleOrderMatched(message);
+      }
+    );
   }
 
   // Create a new order
@@ -558,76 +566,6 @@ export class OrderbookService {
     );
   }
 
-  // Handle incoming order match
-  private handleOrderMatched(message: OrderMatchedMessage): void {
-    const { match } = message;
-
-    // Update the matched order
-    const order = this.orders.get(match.orderId);
-    if (order) {
-      order.status = "matched";
-      order.matchedWith = match.matchedOrderId;
-      this.orders.set(match.orderId, order);
-
-      console.log(
-        `Order ${match.orderId} matched with ${match.matchedOrderId}`
-      );
-
-      // Initiate swap if this is our order
-      if (order.maker === this.peerId) {
-        this.initiateSwap(order, match);
-      }
-    }
-  }
-
-  // Initiate a swap
-  private async initiateSwap(
-    order: Order,
-    match: OrderMatchedMessage["match"]
-  ): Promise<void> {
-    const swapId = generateOrderId();
-    const secret = this.generateSecret();
-    const hashLock = await this.hashSecret(secret);
-
-    const swap: Swap = {
-      id: swapId,
-      orderId: order.id,
-      maker: order.maker,
-      taker: match.taker,
-      amount: match.amount,
-      price: order.price,
-      status: "initiated",
-      createdAt: Date.now(),
-      create_id: generateOrderId(),
-      source_swap: order.source_swap || ({} as SwapData),
-      destination_swap: order.destination_swap || ({} as SwapData),
-    };
-
-    // Store swap locally
-    this.swaps.set(swapId, swap);
-
-    // Update order status
-    order.status = "swapping";
-    this.orders.set(order.id, order);
-
-    // Publish source swap init
-    await this.pubsub.publishSourceSwapInit(
-      {
-        id: swapId,
-        orderId: order.id,
-        amount: match.amount,
-        asset: order.pair.split("/")[0], // Extract base asset
-        destination: match.taker,
-        hashLock,
-        timeLock: Date.now() + 3600000, // 1 hour
-        initiator: this.peerId,
-      },
-      this.peerId
-    );
-
-    console.log(`Initiated swap: ${swapId}`);
-  }
-
   // Handle destination swap init
   private handleDestinationSwapInit(message: DestinationSwapInitMessage): void {
     const { swap } = message;
@@ -726,6 +664,56 @@ export class OrderbookService {
 
     console.log(`📥 Received source redeem for order: ${redeem.create_id}`);
     console.log(`📋 Source redeem CID: ${redeem.source_redeem_cid}`);
+  }
+
+  // Handle order matched
+  private async handleOrderMatched(
+    message: OrderMatchedMessage
+  ): Promise<void> {
+    const { match } = message;
+
+    try {
+      console.log(
+        `📥 Received order matched message for order: ${match.create_id}`
+      );
+      console.log(`📋 Order CID: ${match.order_cid}`);
+      console.log(`📋 Source Initiator: ${match.source_initiator}`);
+      console.log(`📋 Destination Initiator: ${match.destination_initiator}`);
+
+      // Poll IPFS for the order data using the CID
+      const orderDataJson = await this.ipfs.get(match.order_cid);
+      const orderData = JSON.parse(orderDataJson);
+
+      console.log(`📥 Retrieved order data from IPFS:`, orderData);
+
+      // Check if current wallet address matches the source initiator
+      // We need to get the current wallet address from the context
+      // For now, we'll emit an event that the Swap component can listen to
+      this.emitOrderMatchedEvent({
+        orderData,
+        sourceInitiator: match.source_initiator,
+        destinationInitiator: match.destination_initiator,
+        createId: match.create_id,
+        orderCid: match.order_cid,
+      });
+    } catch (error) {
+      console.error("Failed to handle order matched:", error);
+    }
+  }
+
+  // Emit order matched event for components to listen to
+  private emitOrderMatchedEvent(data: {
+    orderData: any;
+    sourceInitiator: string;
+    destinationInitiator: string;
+    createId: string;
+    orderCid: string;
+  }): void {
+    // Create a custom event that components can listen to
+    const event = new CustomEvent("orderMatched", {
+      detail: data,
+    });
+    window.dispatchEvent(event);
   }
 
   // Redeem a swap (publish the secret)

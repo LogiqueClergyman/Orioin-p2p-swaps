@@ -256,6 +256,29 @@ export class IPFSService {
     }
   }
 
+  // Get content from IPFS by CID
+  async get(cid: string): Promise<string> {
+    if (!this.helia) {
+      throw new Error("IPFS service not initialized");
+    }
+
+    try {
+      const { strings } = await import("@helia/strings");
+      const stringsService = strings(this.helia);
+
+      const { CID } = await import("multiformats/cid");
+      const cidObj = CID.parse(cid);
+
+      const content = await stringsService.get(cidObj);
+      console.log(`📥 Retrieved content from IPFS with CID: ${cid}`);
+      console.log(`📋 Content length: ${content.length} characters`);
+      return content;
+    } catch (error) {
+      console.error("Failed to get content from IPFS:", error);
+      throw error;
+    }
+  }
+
   async stop(): Promise<void> {
     if (this.helia) {
       await this.helia.stop();

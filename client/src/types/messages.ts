@@ -34,13 +34,11 @@ export interface MatchRequestMessage extends BaseMessage {
 export interface OrderMatchedMessage extends BaseMessage {
   type: "garden_order_matched";
   match: {
-    orderId: string;
-    matchedOrderId: string;
-    amount: number;
-    price: number;
-    taker: string; // peer ID of the taker
-    maker: string; // peer ID of the maker
-    matchRequestId?: string; // ID of the original match request
+    timestamp: string;
+    create_id: string;
+    order_cid: string;
+    source_initiator: string;
+    destination_initiator: string;
   };
 }
 

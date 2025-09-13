@@ -231,6 +231,60 @@ export default function Swap({ selectedOrder }: SwapProps) {
     setTimeout(() => setIsUpdatingFrom(false), 0);
   }, [toSwap, assets]);
 
+  // Listen for order matched events
+  useEffect(() => {
+    const handleOrderMatched = async (event: CustomEvent) => {
+      const {
+        orderData,
+        sourceInitiator,
+        destinationInitiator,
+        createId,
+        orderCid,
+      } = event.detail;
+
+      console.log("🎯 Order matched event received:", {
+        orderData,
+        sourceInitiator,
+        destinationInitiator,
+        createId,
+        orderCid,
+      });
+
+      // Check if current wallet address matches the source initiator
+      if (address && address.toLowerCase() === sourceInitiator.toLowerCase()) {
+        console.log(
+          "✅ Current wallet matches source initiator, calling initiate function"
+        );
+
+        try {
+          // Call the initiate function with the order data
+          await initiate(orderData);
+          console.log("✅ Successfully initiated swap");
+        } catch (error) {
+          console.error("❌ Failed to initiate swap:", error);
+        }
+      } else {
+        console.log(
+          "ℹ️ Current wallet does not match source initiator, skipping initiate"
+        );
+      }
+    };
+
+    // Add event listener
+    window.addEventListener(
+      "orderMatched",
+      handleOrderMatched as unknown as EventListener
+    );
+
+    // Cleanup
+    return () => {
+      window.removeEventListener(
+        "orderMatched",
+        handleOrderMatched as unknown as EventListener
+      );
+    };
+  }, [address]); // Depend on address to ensure we have the current wallet address
+
   const handleMatchOrder = async () => {
     if (!isConnected || !address || !chainId || !selectedOrder) {
       console.error("Wallet not connected or missing order data");
